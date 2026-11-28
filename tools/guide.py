@@ -1,0 +1,207 @@
+import html
+O="https://lstux.github.io/HomePlanner/"
+G="https://github.com/lstux/HomePlanner"
+# (id, titre court, détail HTML) ; kind do = à faire, test = à vérifier
+S=[]
+def sec(anchor,title,intro,items): S.append((anchor,title,intro,items))
+def do(i,t,d=""): return ("do",i,t,d)
+def test(i,t,d=""): return ("test",i,t,d)
+def code(*l): return "<pre><code>"+html.escape("\n".join(l))+"</code></pre>"
+
+sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flasher), puis la montre (à reflasher), l'agenda et le mode paysage. Tes coches sont gardées.",[
+ do("pa0","Mettre à jour la centrale (0.10.0)","Page de flash, menu de ta centrale, « Erase device » décochée. Ensuite chaque téléphone et la montre doivent s\'appairer une fois de nouveau."),
+ test("n1","Courses : groupes et vue Tout","Courses : écrire « Crémerie », « + Groupe », puis ajouter « Lait » et « Crème » dans ce groupe (menu à côté du champ). Créer un autre groupe, y mettre aussi « Crème ». Bouton « Tout » : une seule ligne « Crème » avec les deux groupes ; la cocher coche les deux. Glisser ⠿ un article d'un groupe à l'autre ; ▲▼ sur un groupe ; ▾ pour replier."),
+ test("n2","Courses : modifier au tap","Taper sur le nom d'un article le modifie (Entrée ou taper ailleurs valide, rien ne se coche). Seul le rond à droite coche."),
+ test("n3","Anniversaires","Réglages : « 🎂 Anniversaire » pour une personne, enregistrer. Agenda : « 🎂 Prénom · n ans » chaque année ; il apparaît aussi sur l'accueil le jour même. Le modifier se fait dans les réglages."),
+ test("n4","Agenda : dates et séjours","« + Événement » : choisir le début règle la fin au même jour, le calendrier de la fin s'ouvre au bon mois. Un séjour de 4 jours seul : chaque jour montre « ↳ Titre · jour n/4 » et un trait foncé, bien distinct du fond du week-end."),
+ test("pa1","Appairer avec le bouton","Appli : ⚙️ → Synchronisation, nom de l\'appareil, code vide, « Connecter ». La centrale affiche le code et « ou appuie sur BOOT » ; un appui court sur BOOT : l\'appli se déclare appairée sans rien saisir."),
+ test("pa2","Appairer avec le code","Même chose, mais en saisissant le code affiché sur la centrale (écran d\'infos ou d\'appairage) puis « Connecter »."),
+ test("pa3","Liste des appareils","⚙️ (code adulte) → Synchronisation : la liste montre chaque appareil, « cet appareil » et « vu il y a … »."),
+ test("pa4","Déconnecter un appareil","Sur un téléphone, déconnecter l\'autre : à sa synchro suivante, il indique qu\'il n\'est plus appairé. Il se réappaire par bouton ou par code ; les autres ne sont pas touchés."),
+ test("pa5","La montre","Saisir le code de la centrale sur la montre : elle se synchronise, puis la liste de l\'appli la montre comme « Montre »."),
+ test("pa6","Code faux","Cinq codes faux de suite : « Trop d\'essais, attends quelques minutes ». Le bouton marche toujours."),
+ do("th0","Débrancher la C6","Une seule centrale allumée à la fois : les deux répondent au nom <code>homeplanner.local</code>."),
+ do("th1","Flasher la T-HMI",f'Sur ordinateur : <a href="{O}flash/">page d\'installation</a> (menu « Centrale · LilyGo T-HMI »), avec une microSD en FAT32 dans la carte. Aucun port : tenir BOOT en branchant.'),
+ test("th2","T-HMI : l\'image","Texte à l\'endroit, en paysage, rien de coupé ; renard et lapin aux bonnes couleurs, fond crème le jour. Sinon, une photo."),
+ test("th3","T-HMI : le toucher","Un appui affiche les infos et un petit point bleu clair. Le point est sous le doigt, aussi près des quatre coins. S\'il est décalé, noter où (ou copier les lignes <code>[TOUCH]</code> de la console)."),
+ test("th4","T-HMI : les boutons","« Code » montre le code d\'appairage, « Éteindre » coupe l\'écran (un appui le rallume), « Retour » revient à la veille."),
+ test("th5","T-HMI : Wi-Fi, microSD, synchro","Configurer le Wi-Fi comme pour la C6 (partie 2), page d\'infos : Carte SD et Journal OK. Appairer un téléphone avec le nouveau code et noter si ses données arrivent sur cette centrale."),
+ test("th6","La C6 après mise à jour","Facultatif : reflasher la C6 sans « Erase device », T-HMI débranchée. Nouveaux écrans, données et réglages conservés."),
+ test("k1","Centrale : couleurs de jour","Fond crème, textes lisses avec accents, oreilles du renard bien visibles. L\'heure te convient."),
+ test("k2","Centrale : le soir","Après 20 h : bleu nuit, écran moins lumineux. Retour au clair après 7 h."),
+ test("k3","Centrale : veille","Hors routine, sans y toucher ni rien cocher : l\'écran s\'éteint au bout de 15 min, même avec l\'appli ouverte. Un appui le rallume ; cocher ou ajouter un article sur un téléphone aussi."),
+ test("k4","Centrale : routine","L\'écran reste allumé d\'une heure avant l\'échéance à 15 min après."),
+ do("v0","Reflasher la montre",f'<a href="{O}flash/">Page d\'installation</a> (menu « Montre »), même version qu\'avant (V1, V2 ou V3), « Erase device » décochée : les réglages restent.'),
+ test("v1","L\'écran « maintenant » est lisible","Sans faire défiler : avance ou retard, étape, compte à rebours en gros, mascotte, bouton ; l\'heure en bas."),
+ test("v2","Le petit s\'en sert seul","« C\'est parti » puis « Fait ✓ » à chaque étape. Il comprend s\'il est en avance ou en retard. Un double appui ne valide qu\'une étape."),
+ test("v3","La montre reste sur Home","Laisser l\'écran s\'éteindre, rallumer : Home est toujours là, sur l\'écran principal. Après avoir quitté Home, l\'extinction ramène au cadran comme avant."),
+ test("v4","Synchro au réveil","Cocher une étape sur le téléphone, attendre plus d\'une minute, réveiller la montre : l\'étape suit après quelques secondes."),
+ test("v5","Liste et fin","Glisser vers le haut : toutes les étapes, routine, « Synchroniser ». Tout coché : renard et lapin fêtent ça."),
+ test("v6","Batterie","Noter l\'autonomie sur une journée avec Home restée ouverte (le Wi-Fi s\'allume au réveil)."),
+ test("a1","Couleurs et adultes","Réglages : choisir une couleur par enfant, ajouter les adultes avec la leur."),
+ test("a2","Ajouter des événements","Agenda, « + Événement » : un rendez-vous avec une heure, des vacances sur plusieurs jours, un « à confirmer », un anniversaire qui revient chaque année. Le fond prend la couleur des personnes."),
+ test("a3","Mois, semaine, jour","Dans le mois : une ligne par jour, les périodes en trait vertical, les jours fériés. Toucher un numéro ouvre le jour, toucher une ligne ajoute un événement, toucher un événement le modifie."),
+ test("a4","Les 48 prochaines heures","L'accueil liste les événements proches ; un rendez-vous passé disparaît une heure après."),
+ test("a5","Partage de l'agenda","Un événement ajouté, modifié puis supprimé sur un téléphone suit sur l'autre (centrale allumée)."),
+ test("p1","Mode paysage","Rotation automatique activée, tourner le téléphone : onglets sur le côté, accueil et routine en deux colonnes, agenda sur deux ou trois mois. Vérifier aussi la saisie d'un événement avec le clavier ouvert."),
+ test("z1","La centrale est à l'heure","Même heure que le téléphone, une minute au plus après le démarrage."),
+ test("i1","Nouvelle icône","Le renard et le lapin devant la maison apparaissent dans l'onglet, puis sur l'écran d'accueil du téléphone (Android peut mettre un jour ou deux ; sinon réinstaller, après un export dans « Sauvegarde »)."),
+ test("h1","Page d'accueil","Hors routine, l'application s'ouvre sur « Accueil » : heure, mascotte, événements, météo, courses, prochaine routine. Le soir après la routine, la mascotte annonce la nuit."),
+ test("h2","La routine arrive toute seule","Une heure avant l'échéance, l'application passe sur la routine ; 15 min après, retour à l'accueil. Aller à la main sur un autre onglet n'est pas contrarié."),
+ test("h3","Commencer en avance","Depuis l'accueil, onglet Routine, cocher une case : à la réouverture (après 5 min), c'est la routine qui s'affiche."),
+ test("e1","Écran de veille","Renard ou lapin et heure à l'heure française, une minute après le démarrage au plus (il faut Internet)."),
+ test("e2","Bouton BOOT","Appui court : page d'infos, qui s'efface après 30 s. Maintenir 2 s : écran éteint ; un appui le rallume. Ne pas aller jusqu'à 5 s (efface le Wi-Fi)."),
+ test("e3","Appairer à la demande","Dans l'appli, vider le code et toucher « Connecter » : le code s'affiche sur la centrale pendant 60 s. L'écran revient à la veille une fois l'appairage fait."),
+ test("e4","Météo sur la centrale","Avec une ville choisie dans l'appli et synchronisée : l'icône du jour et les températures apparaissent 5 s toutes les 25 s."),
+ test("e5","Routine en cours","D'une heure avant l'échéance, ou dès la première case cochée : prénom, mascotte, jauge. Cocher sur le téléphone : la centrale suit en quelques secondes."),
+ test("e6","Retard et fin","En retard, la jauge passe à gauche et la mascotte réconforte. Tout coché : « FINI ». 15 min après l'échéance, retour à la veille."),
+ test("s1","Exporter","⚙️ → Sauvegarde → Exporter : un fichier <code>home-sauvegarde-….json</code> arrive dans les téléchargements. Il contient les contacts en clair : ne le partage pas."),
+ test("s2","Restaurer","Après l'export, changer un prénom et supprimer un article. ⚙️ → Importer… → choisir le fichier → confirmer. Le prénom et l'article reviennent, aussi sur les autres téléphones reliés. Ce qui a été ajouté depuis reste."),
+ test("s3","Sur un téléphone neuf","D'abord le relier à la centrale, puis importer seulement si quelque chose manque. Les codes adultes ne sont pas dans le fichier."),
+])
+sec("materiel","0 · Ce qu'il te faut","Tu peux t'arrêter après n'importe quelle partie : chacune marche sans les suivantes.",[
+ do("m1","Un téléphone Android avec Chrome","Suffit pour la partie 1."),
+ do("m2","La carte Waveshare ESP32-C6-LCD-1.47, une microSD en FAT32, un câble USB-C de données, un ordinateur avec Chrome ou Edge","Pour la partie 2."),
+ do("m3","La T-Watch 2020, un ordinateur avec Python et git","Pour la partie 4. Facultatif."),
+])
+sec("tel","1 · Essayer sur un téléphone (sans centrale)",f'Ouvre <a href="{O}">{O}</a> sur le téléphone. Pour un premier essai, utilise des données fictives.',[
+ do("t1","Installer l'application","Menu ⋮ de Chrome → « Installer l'application » (ou « Ajouter à l'écran d'accueil »)."),
+ test("t4","Météo : choisir la ville","Onglet Météo → « Changer de ville ». Le conseil d'habillage apparaît aussi sur l'Accueil et la Routine. La position de la ville, arrondie à environ 1 km, est envoyée à Open-Meteo."),
+ test("t8","Courses : ajouter, cocher, retirer, modifier (taper sur le nom), réordonner (⠿), groupes (rayon ou plat) et vue « Tout »"),
+ test("b4","Poubelles : les dates","En bas de l'accueil, « Poubelles : dates et réglages ». Attendu : tri un jeudi sur deux (10 et 24 décembre), ordures ménagères chaque mardi. Corrige avec « Régler les jours de ramassage »."),
+ test("b5","Poubelles : le rappel","Rien en temps normal. La veille à partir de 18 h un bandeau apparaît, jusqu'au jour même 16 h. « C'est sorti ✓ » le fait disparaître, aussi sur les autres téléphones. Coché par erreur : page des dates, ✏️, « Finalement pas sortie »."),
+ test("b3","Poubelles : ajuster une date","✏️ → déplacer, annuler un ramassage ou revenir à la date calculée. Les semaines avec jour férié sont décalées d'un jour et marquées « à vérifier » : compare avec le calendrier de ta mairie (décalage désactivable dans les réglages des jours)."),
+ test("t10","Mode avion","Ferme puis rouvre l'application : routines, courses et contacts restent là. Le fond de carte a besoin d'Internet, même si des zones déjà vues restent parfois en mémoire."),
+])
+sec("central","2 · La centrale ESP32-C6","À faire sur ordinateur.",[
+ do("c1","Insérer la microSD et brancher la carte en USB","La microSD n'est jamais formatée par le firmware ; il y crée le dossier <code>home</code>."),
+ do("c2","Flasher depuis le navigateur",f'<a href="{O}flash/">{O}flash/</a> → menu « Centrale · Waveshare ESP32-C6 » → « Installer le firmware » → choisir le port. Première installation : tu peux cocher « Erase device ». Mises à jour suivantes : <b>ne pas cocher</b>. Aucun port : débrancher, tenir BOOT, rebrancher. Sous Linux, ton utilisateur doit avoir accès au port série (groupe <code>dialout</code> ou <code>uucp</code>).'),
+ do("c3","Donner le Wi-Fi à la centrale","Avec un téléphone, rejoindre le réseau <code>HomePlanner-XXXX</code>, mot de passe <code>homeplan1</code> (rester connecté même sans Internet), ouvrir <code>http://192.168.4.1/</code>, saisir ton Wi-Fi (2,4 GHz)."),
+ test("c4","Lire l'écran de la centrale","Appui court sur BOOT. Attendu : WI-FI CONNECTE, une adresse IP, CARTE SD : OK, JOURNAL : OK et un code d'appairage."),
+ test("c5","Page de santé","Sur le même Wi-Fi, ouvrir <code>http://homeplanner.local/api/v1/health</code> : <code>journal_healthy</code> vaut <code>true</code>. Si le nom ne répond pas, essaie avec l'adresse IP affichée sur la centrale (VPN coupé, pas de réseau invité)."),
+ do("c6","Seulement si homeplanner.local ne répond pas : réserver l'IP dans ta box","Et utiliser cette adresse à la place du nom."),
+ test("c7","Compactage du journal (firmware 0.5.0)",f'Déjà mergé : flasher depuis la page flash, sans « Erase device ». '
+ "Après la partie 3, avec quelques données : dans la console série (page flash → « Logs & Console », ou tout moniteur à 115200), envoyer <code>compact</code>. Attendu : « compacted to gen 1 ». Débrancher, rebrancher : les données sont là et la page de santé indique <code>journal_generation</code> 1. Ensuite c'est automatique. Ne pas revenir au firmware 0.4.0 après un compactage."),
+])
+sec("lier","3 · Relier les téléphones","Le premier téléphone relié à une centrale vierge fixe les réglages de la maison : commence par celui que tu as préparé.",[
+ do("l1","Relier le premier téléphone","⚙️ → « Synchronisation avec la maison » → adresse <code>http://homeplanner.local</code> (ou l'IP), un nom pour ce téléphone, puis le code affiché par la centrale (ou rien et un appui sur BOOT) → « Connecter ». Chrome demande l'accès au réseau local : <b>accepter</b>. Puis fermer les réglages."),
+ test("l2","Message « Synchronisé avec la maison »"),
+ do("l3","Relier un deuxième téléphone","Même chose. Il reprend les réglages de la maison ; les courses, lieux et contacts des deux sont réunis."),
+ test("l4","Une coche passe d'un téléphone à l'autre","Compter jusqu'à 20 secondes, application ouverte."),
+ test("l5","Courses, lieux et contacts passent aussi"),
+ test("l6","Hors ligne puis retour","Couper le Wi-Fi d'un téléphone, cocher et ajouter un article, rallumer : tout se retrouve sur l'autre."),
+ test("l7","Redémarrer la centrale","La débrancher puis rebrancher : les données sont toujours là."),
+])
+sec("montre","4 · La T-Watch (facultatif)","L'application s'ajoute à ton fork <code>T-Watch-2020</code> : Slovingo reste. Prends l'environnement qui correspond à ta montre, celui que tu utilises pour Slovingo (son README indique <code>t-watch2020-v2</code> ; sinon v1 ou v3).",[
+ do("wb","Sauvegarder la montre, avant le premier flash",code("pip install esptool","python -m esptool --port <PORT> --baud 921600 read_flash 0 0x1000000 sauvegarde-twatch.bin")),
+ do("w0","Flasher depuis le navigateur (ordinateur)",f'<a href="{O}flash/">Page d\'installation</a> : menu « Montre », choisir V1, V2 ou V3, laisser « Erase device » décochée. Si ça marche, saute <i>Préparer et compiler</i> et <i>Envoyer</i> (coche-les).'),
+ do("w1","Sinon, en ligne de commande : préparer et compiler",code("pip install platformio","git clone https://github.com/lstux/T-Watch-2020.git","git clone https://github.com/lstux/HomePlanner.git","HomePlanner/platform/twatch/install.sh T-Watch-2020","cd T-Watch-2020","pio run -e t-watch2020-v2")),
+ do("w2","Envoyer sur la montre",code("pio run -e t-watch2020-v2 -t upload")+"Ne lance pas <code>uploadfs</code> : il effacerait les réglages de la montre."),
+ do("w3","Wi-Fi et heure","Dans les réglages de la montre : ton réseau, puis synchronisation de l'heure et bon fuseau."),
+ do("w4","Régler l'app « home »","Roue dentée → <code>http://homeplanner.local</code> (ou l'IP) et le code affiché par la centrale → flèche retour. Au premier envoi, la montre l'échange contre son propre jeton."),
+ test("w5","La routine du jour s'affiche, avec renard ou lapin et accents lisibles"),
+ test("w6","Cocher sur la montre → visible sur le téléphone, et l'inverse"),
+ test("w7","Autonomie et écran éteint","Rouvrir l'app après une mise en veille : les coches sont là."),
+ test("w8","Minuteur et jauge sur la montre","Dans la liste sous l'écran principal : un appui long sur une étape la choisit (flèche »), un appui court la coche. Vérifie qu'elle défile sans cocher par erreur."),
+])
+
+def render_item(it):
+    kind,i,t,d=it
+    tag='<span class="tag">test</span> ' if kind=="test" else ""
+    pb=f'<button type="button" class="pb" data-id="{i}" aria-pressed="false">⚠️ Un souci</button><textarea data-note="{i}" rows="2" placeholder="Qu\'as-tu vu ?" aria-label="Description du souci" hidden></textarea>'
+    return f'<li data-item="{i}"><label><input type="checkbox" id="{i}"><span>{tag}<b>{t}</b></span></label><div class="d">{d}</div>{pb}</li>'
+
+nav="".join(f'<a href="#{a}">{t.split(" · ")[0]} · {t.split(" · ")[1].split(" (")[0]}</a>' for a,t,_,_ in S)+'<a href="#depannage">Dépannage</a>'
+body="".join(f'<section id="{a}"><h2>{t}</h2><p>{intro}</p><ol>{"".join(map(render_item,items))}</ol></section>' for a,t,intro,items in S)
+trouble=[
+ ("homeplanner.local ne répond pas","Même Wi-Fi, VPN coupé. Certains téléphones ne résolvent pas ces noms : utiliser l'adresse IP et la réserver dans la box."),
+ ("La recherche d'adresse ne trouve rien","Ajouter la ville dans la saisie. Sinon placer le lieu à la main : ➕ Lieu puis toucher la carte."),
+ ("L'application garde l'ancienne version","La fermer complètement et la rouvrir deux fois avec Internet."),
+ ("« Centrale injoignable »","Même Wi-Fi (pas le réseau invité), adresse IP exacte avec <code>http://</code>. Dans Chrome : réglages du site → autoriser l'accès au réseau local."),
+ ("« Code d'appairage refusé »","Recopier le code affiché sur la centrale (appui court sur BOOT)."),
+ ("« Firmware de la centrale à mettre à jour »","Reflasher depuis la page flash, sans cocher « Erase device »."),
+ ("La centrale reste sur « WI-FI A CONFIGURER »","Wi-Fi introuvable ou mot de passe faux. Tenir BOOT 5 s efface le Wi-Fi."),
+ ("JOURNAL: UNAVAILABLE","microSD absente ou pas en FAT32. Ne rien formater sans avoir sauvegardé son contenu."),
+ ("La montre dit « Mets la montre à l'heure »","Wi-Fi puis synchronisation de l'heure dans ses réglages."),
+]
+limits=["La centrale et la montre n'ont pas encore été essayées en vrai, ni la réponse réelle des services de l'IGN : seulement compilation, tests automatiques et navigateur simulé.",
+ "Le rappel des poubelles se voit en ouvrant l'application : pas de notification quand elle est fermée, et pas encore sur la montre.",
+ "Les échanges avec la centrale ne sont pas chiffrés (HTTP) et les contacts sont stockés en clair : réseau domestique de confiance seulement, jamais exposé sur Internet.",
+ "Le mode adulte arrête un enfant, pas quelqu'un de motivé.",
+ "Le compactage du journal de la microSD (firmware 0.5.0) n'a été testé qu'en simulation, coupures de courant comprises : à éprouver sur la vraie carte avant de s'y fier tous les jours.",
+ "La position des proches est saisie à la main. Rien n'est suivi."]
+page=f'''<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home : guide d'installation et de test</title>
+<style>
+:root{{--bg:#f3f6ef;--card:#fff;--ink:#243b35;--soft:#5f726a;--line:#dbe4d7;--accent:#2f6b52;--warn:#b4530a;--warnbg:#fdebdc;--code:#eaf0e6}}
+@media (prefers-color-scheme:dark){{:root{{--bg:#121a17;--card:#1b2521;--ink:#e6efe9;--soft:#9db0a7;--line:#31403a;--accent:#7fd0a8;--warn:#ffb375;--warnbg:#43301f;--code:#101714}}}}
+*{{box-sizing:border-box}} body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}}
+main{{max-width:720px;margin:auto;padding:16px}} h1{{font-size:26px;line-height:1.2}} h2{{font-size:20px;margin:32px 0 4px}}
+a{{color:var(--accent)}} [id]{{scroll-margin-top:70px}}
+.bar{{position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:2;border-bottom:1px solid var(--line)}}
+progress{{width:100%;height:10px;accent-color:var(--accent)}}
+nav{{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}} nav a{{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-size:14px;text-decoration:none}}
+ol,ul.plain{{list-style:none;padding:0}} li[data-item]{{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}}
+li.ok{{opacity:.65}} li.bad{{border-color:var(--warn);background:var(--warnbg)}}
+label{{display:flex;gap:12px;cursor:pointer}} input[type=checkbox]{{width:24px;height:24px;flex:none;accent-color:var(--accent)}}
+.d{{color:var(--soft);margin:4px 0 0 36px;overflow-wrap:anywhere}} .tag{{font-size:11px;text-transform:uppercase;border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:1px 5px}}
+pre{{background:var(--code);color:var(--ink);padding:10px;border-radius:8px;overflow-x:auto;font-size:13px}} code{{background:var(--code);border-radius:4px;padding:0 3px}}
+button{{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer}}
+.pb{{font-size:13px;margin:8px 0 0 36px;padding:4px 10px}} .pb[aria-pressed=true]{{border-color:var(--warn);color:var(--warn)}}
+textarea{{width:100%;margin-top:8px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}}
+</style>
+</head>
+<body><main>
+<h1>Home : installer et tester, pas à pas</h1>
+<p>Coche au fur et à mesure. Si quelque chose cloche, touche « Un souci », note ce que tu vois, puis copie le rapport en bas de page et colle-le à Claude. Les coches restent dans ce navigateur.</p>
+<div class="bar"><span id="count"></span><progress id="progress" max="100" value="0"></progress></div>
+<nav aria-label="Parties">{nav}</nav>
+{body}
+<section id="depannage"><h2>Dépannage</h2><ul class="plain">{"".join(f"<li><p><b>{q}</b><br>{a}</p></li>" for q,a in trouble)}</ul></section>
+<section><h2>Limites connues</h2><ul>{"".join(f"<li>{l}</li>" for l in limits)}</ul></section>
+<section id="rapport"><h2>Mon rapport</h2><p><button type="button" id="copy">Copier le rapport</button> <span id="copied" role="status"></span></p><textarea id="report" rows="8" readonly aria-label="Rapport"></textarea></section>
+</main>
+<script>
+(function(){{
+  var KEY="home.guide.v1", state={{}};
+  try{{state=JSON.parse(localStorage.getItem(KEY))||{{}}}}catch(e){{}}
+  var items=[].slice.call(document.querySelectorAll("li[data-item]"));
+  function get(id){{return state[id]||(state[id]={{}})}}
+  function refresh(){{
+    var done=0, bad=[], todo=[];
+    items.forEach(function(li){{
+      var id=li.dataset.item, s=get(id), title=li.querySelector("b").textContent;
+      li.querySelector("input").checked=!!s.ok; li.classList.toggle("ok",!!s.ok&&!s.bad); li.classList.toggle("bad",!!s.bad);
+      li.querySelector(".pb").setAttribute("aria-pressed",String(!!s.bad)); li.querySelector("textarea").hidden=!s.bad;
+      if(s.ok)done++;
+      if(s.bad)bad.push("- "+id+" "+title+" : "+(s.note||"(sans détail)")); else if(!s.ok)todo.push(id);
+    }});
+    document.getElementById("count").textContent=done+" / "+items.length+" faits"+(bad.length?" · "+bad.length+" souci(s)":"");
+    document.getElementById("progress").value=100*done/items.length;
+    document.getElementById("report").value="Rapport de test Home\\nFaits : "+done+"/"+items.length+"\\nSoucis :\\n"+(bad.join("\\n")||"aucun noté")+"\\nPas encore faits : "+(todo.join(", ")||"aucun");
+    try{{localStorage.setItem(KEY,JSON.stringify(state))}}catch(e){{}}
+  }}
+  items.forEach(function(li){{
+    var id=li.dataset.item, note=li.querySelector("textarea");
+    note.value=get(id).note||"";
+    li.querySelector("input").onchange=function(e){{get(id).ok=e.target.checked;refresh()}};
+    li.querySelector(".pb").onclick=function(){{get(id).bad=!get(id).bad;refresh()}};
+    note.oninput=function(){{get(id).note=note.value;refresh()}};
+  }});
+  document.getElementById("copy").onclick=function(){{
+    var area=document.getElementById("report"), out=document.getElementById("copied");
+    function manual(){{area.focus();area.select();out.textContent="Sélectionné : copie-le à la main."}}
+    try{{navigator.clipboard.writeText(area.value).then(function(){{out.textContent="Copié."}},manual)}}catch(e){{manual()}}
+  }};
+  refresh();
+}})();
+</script>
+</body></html>
+'''
+import pathlib
+open(pathlib.Path(__file__).resolve().parent.parent/"web/guide/index.html","w").write(page)
+print(len(page))
