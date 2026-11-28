@@ -29,10 +29,20 @@ jobs:
         with:
           repository: lstux/T-Watch-2020
           path: watch
-      - uses: actions/setup-python@v5
+      # Montre : on ne recompile que si notre code, l'outil d'export ou le fork ont changé.
+      - id: rev
+        run: echo "fork=$(git -C watch rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: wcache
+        uses: actions/cache@v4
+        with:
+          path: flash-out
+          key: watchflash-${{ matrix.env }}-${{ hashFiles('platform/twatch/**', 'tools/watch_flash.py') }}-${{ steps.rev.outputs.fork }}
+      - if: steps.wcache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
         with:
           python-version: "3.x"
       - name: Build the watch firmware for the web flasher
+        if: steps.wcache.outputs.cache-hit != 'true'
         run: |
           python -m pip install --upgrade platformio esptool==4.8.1
           platform/twatch/install.sh watch
@@ -61,10 +71,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - name: Build central firmware (every board)
+      # Paquets PlatformIO et firmwares de la centrale gardés en cache : une modification de l'appli seule ne recompile rien.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-core-${{ runner.os }}-${{ hashFiles('platform/central/platformio.ini') }}
+      - id: ccache
+        uses: actions/cache@v4
+        with:
+          path: platform/central/.pio/build
+          key: central-${{ hashFiles('platform/central/**', 'protocol/**') }}
+      - name: Install PlatformIO and its packages
         run: |
-          python -m pip install --upgrade platformio
-          pio run -d platform/central
+          python -m pip install platformio
+          pio pkg install -d platform/central
+      - name: Build central firmware (every board)
+        if: steps.ccache.outputs.cache-hit != 'true'
+        run: pio run -d platform/central
       - name: Fetch the watch firmware
         uses: actions/download-artifact@v4
         with:
