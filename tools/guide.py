@@ -10,7 +10,8 @@ def code(*l): return "<pre><code>"+html.escape("\n".join(l))+"</code></pre>"
 
 sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flasher), puis la montre (à reflasher), l'agenda et le mode paysage. Tes coches sont gardées.",[
  do("pa0","Mettre à jour la centrale (0.10.0)","Page de flash, menu de ta centrale, « Erase device » décochée. Ensuite chaque téléphone et la montre doivent s\'appairer une fois de nouveau."),
- test("n1","Courses : groupes et vue Tout","Courses : écrire « Crémerie », « + Groupe », puis ajouter « Lait » et « Crème » dans ce groupe (menu à côté du champ). Créer un autre groupe, y mettre aussi « Crème ». Bouton « Tout » : une seule ligne « Crème » avec les deux groupes ; la cocher coche les deux. Glisser ⠿ un article d'un groupe à l'autre ; ▲▼ sur un groupe ; ▾ pour replier."),
+ test("n1","Courses : groupes et vue Tout","Courses : écrire « Crémerie », « + Groupe », puis ajouter « Lait » et « Crème » dans ce groupe (menu à côté du champ). Créer un autre groupe, y mettre aussi « Crème ». Bouton « Tout » (à côté de « Par groupe ») : une seule ligne « Crème » avec les deux groupes ; la cocher coche les deux. Glisser ⠿ un article d'un groupe à l'autre ; ▲▼ sur un groupe ; ▾ pour replier."),
+ test("n5","Réglages sans code","⚙️ s\'ouvre sans code. Avec un code adulte défini : la liste des appareils (Synchronisation), la restauration d\'une sauvegarde et l\'ajout/retrait d\'un code demandent le code."),
  test("n2","Courses : modifier au tap","Taper sur le nom d'un article le modifie (Entrée ou taper ailleurs valide, rien ne se coche). Seul le rond à droite coche."),
  test("n3","Anniversaires","Réglages : « 🎂 Anniversaire » pour une personne, enregistrer. Agenda : « 🎂 Prénom · n ans » chaque année ; il apparaît aussi sur l'accueil le jour même. Le modifier se fait dans les réglages."),
  test("n4","Agenda : dates et séjours","« + Événement » : choisir le début règle la fin au même jour, le calendrier de la fin s'ouvre au bon mois. Un séjour de 4 jours seul : chaque jour montre « ↳ Titre · jour n/4 » et un trait foncé, bien distinct du fond du week-end."),
@@ -137,7 +138,6 @@ pending=[
  "Second appareil ESP32-S3 : référence à donner.",
  "Consommation de la C6 avec l'écran en veille : comparer au 177 mA d'avant.",
  "Pas encore essayé sur le vrai matériel : T-HMI, nouveaux écrans de la C6, appairage par bouton, échange de code de la montre, reprise de la carte SD.",
- "Retirer le code des réglages : à préciser (sécurité de l'appairage et liste des appareils).",
  "Synchro partagée entre foyers (PocketBase) : document de conception à écrire, d'abord agenda commun et anniversaires, puis messages et photos.",
  "Plus tard : avatars, rappels et import de l'agenda, mises à jour du firmware par Wi-Fi, notifications.",
 ]

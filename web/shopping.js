@@ -99,7 +99,7 @@ export function initShopping(app) {
   }
 
   // Le nom : un tap le modifie sur place (Entrée ou un tap ailleurs valide, Échap annule).
-  function nameCell(item, className) {
+  function nameCell(item, className, rename = (name) => upsert(list(), item.id, { name })) {
     if (editing?.id !== item.id) {
       return button(item.name, "name " + className, () => { editing = { id: item.id, text: item.name }; render(); }, "Modifier " + item.name);
     }
@@ -107,7 +107,7 @@ export function initShopping(app) {
     const finish = (save) => {
       const name = input.value.trim();
       editing = null;
-      if (save && name && name !== item.name) { upsert(list(), item.id, { name }); done(); } else render();
+      if (save && name && name !== item.name) { rename(name); done(); } else render();
     };
     input.oninput = () => { editing.text = input.value; };
     input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); finish(true); } if (e.key === "Escape") finish(false); };
@@ -148,9 +148,10 @@ export function initShopping(app) {
     let rows;
     if (view === "all") {
       rows = merged(all).map((r) => {
-        const item = { name: r.name, done: r.done };
-        return el("li", { className: "item" + (r.done ? " done" : "") },
-          el("span", { className: "name" }, r.name, r.labels.length ? el("small", { textContent: " · " + r.labels.join(", ") }) : null),
+        const item = { id: "all:" + r.name.toLowerCase(), name: r.name, done: r.done };
+        const name = nameCell(item, "", (value) => r.ids.forEach((id) => upsert(list(), id, { name: value })));
+        if (name.tagName === "BUTTON" && r.labels.length) name.append(el("small", { textContent: " · " + r.labels.join(", ") }));
+        return el("li", { className: "item" + (r.done ? " done" : "") }, name,
           check(item, () => { r.ids.forEach((id) => upsert(list(), id, { done: !r.done })); done(); }));
       });
     } else {
@@ -163,7 +164,7 @@ export function initShopping(app) {
     $("shopping-empty").hidden = all.length > 0;
     $("shopping-clear").hidden = !all.some((i) => i.done && !i.group);
     $("shopping-view").hidden = !groups.length;
-    $("shopping-view").textContent = view === "all" ? "Par groupe" : "Tout";
+    for (const b of $("shopping-view").children) b.setAttribute("aria-pressed", String(b.dataset.v === view));
     const select = $("shopping-group");
     select.hidden = !groups.length || view === "all";
     select.replaceChildren(el("option", { value: "", textContent: "Sans groupe" }), ...groups.map(({ group }) => el("option", { value: group.id, textContent: group.name })));
@@ -173,7 +174,7 @@ export function initShopping(app) {
   }
 
   $("shopping-group").onchange = () => { target = $("shopping-group").value; };
-  $("shopping-view").onclick = () => { view = view === "all" ? "groups" : "all"; keep("hp-shop-view", view); render(); };
+  for (const b of $("shopping-view").children) b.onclick = () => { view = b.dataset.v; keep("hp-shop-view", view); render(); };
   $("shopping-form").onsubmit = (event) => {
     event.preventDefault();
     const name = $("shopping-input").value.trim();
