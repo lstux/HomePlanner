@@ -296,3 +296,5 @@ form.panel .row { flex-wrap: wrap; }
 .side-b .step { min-width: 0; }
 .shop-tools .link { display: inline; margin: 0; padding: 4px; font-size: 13px; }
 #shopping-list .group { grid-column: 1 / -1; }
+.person .birth { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; font-size: 14px; }
+.person .birth input { flex: 1; min-width: 0; }

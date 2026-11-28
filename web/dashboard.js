@@ -38,7 +38,7 @@ export function initDashboard(app, { weather, bins, agenda, open }) {
     }
 
     const today = localDate(now), people = persons(app.config);
-    const soon = upcoming(allEvents(app.lists), now);
+    const soon = upcoming(allEvents(app.lists, app.config), now);
     const heading = (date) => (date === today ? "Aujourd'hui" : date === addDays(today, 1) ? "Demain" : dayName(date));
     $("dash-agenda-list").replaceChildren(...soon.flatMap((day) => [
       el("small", { className: "dash-date", textContent: heading(day.date) }),

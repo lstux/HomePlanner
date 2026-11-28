@@ -24,7 +24,8 @@ const weekStart = (iso) => addDays(iso, -((weekday(iso) + 6) % 7));
 export function initAgenda(app) {
   let mode = "month", cursor = localDate(new Date()), editing = null, scrollToToday = true;
 
-  const label = (o) => `${o.event.time ? hourText(o.event.time) + " " : ""}${o.event.title}${o.event.maybe ? " ?" : ""}`;
+  const age = (o) => Number(o.start.slice(0, 4)) - Number(o.event.date.slice(0, 4));
+  const label = (o) => o.event.birthday ? `🎂 ${o.event.title}${age(o) > 0 ? ` · ${age(o)} an${age(o) > 1 ? "s" : ""}` : ""}` : `${o.event.time ? hourText(o.event.time) + " " : ""}${o.event.title}${o.event.maybe ? " ?" : ""}`;
   function chip(o, people) {
     const node = el("button", { type: "button", className: "event" + (o.event.maybe ? " maybe" : ""), textContent: label(o) });
     node.style.background = background(o.event, people);
@@ -35,7 +36,7 @@ export function initAgenda(app) {
   function line(o, people, before) {
     const names = (o.event.who || []).map((id) => people.find((p) => p.id === id)?.name).filter(Boolean);
     const notes = [o.end > o.start && `du ${format(o.start, { day: "numeric", month: "short" })} au ${format(o.end, { day: "numeric", month: "short" })}`,
-      names.join(", "), o.event.maybe && "à confirmer", o.event.yearly && "chaque année"].filter(Boolean);
+      names.join(", "), o.event.maybe && "à confirmer", o.event.birthday ? "anniversaire" : o.event.yearly && "chaque année"].filter(Boolean);
     const node = el("button", { type: "button", className: "event big-event" + (o.event.maybe ? " maybe" : "") },
       el("strong", { textContent: label(o) }), notes.length ? el("small", { textContent: notes.join(" · ") }) : null);
     node.style.background = background(o.event, people);
@@ -108,7 +109,7 @@ export function initAgenda(app) {
     $("agenda-form").hidden = !editing;
     $("agenda-browse").hidden = !!editing;
     if (editing) return; // la saisie en cours n'est pas touchée par une synchronisation
-    const people = persons(app.config), events = allEvents(app.lists);
+    const people = persons(app.config), events = allEvents(app.lists, app.config);
     $("agenda-title").textContent = title();
     for (const b of $("agenda-modes").children) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
     const body = mode === "month" ? monthsView(people, events)
@@ -118,6 +119,7 @@ export function initAgenda(app) {
   }
 
   function edit(event) {
+    if (event.birthday) return; // se change dans les réglages
     editing = { id: event.id || "", list: event.list || "", who: [...(event.who || [])], back: window.scrollY };
     $("event-heading").textContent = editing.id ? "Modifier l'événement" : "Nouvel événement";
     $("event-title").value = event.title || "";
