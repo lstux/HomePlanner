@@ -104,3 +104,15 @@ test("poubelles : rappel de la veille au soir jusqu'à 16 h, tant que ce n'est p
   assert.equal(at(26, 7, out), null);
   assert.equal(at(30, 20).items[0].rule.id, "reste");
 });
+
+import { isUnlocked } from "../lock.js";
+test("isUnlocked : libre sans code, fermé avec un code, ouvert après le bon code", () => {
+  lockNow();
+  assert.equal(isUnlocked({}), true);
+  const config = { pins: [{ name: "A", hash: pinHash("1234") }] };
+  assert.equal(isUnlocked(config), false);
+  assert.equal(askAdult(config, () => "1234"), true);
+  assert.equal(isUnlocked(config), true);
+  lockNow();
+  assert.equal(isUnlocked(config), false);
+});

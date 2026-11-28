@@ -84,6 +84,14 @@ export function initCentral(app, onChange) {
   async function devices() {
     const box = $("device-list");
     if (!server || !key) { box.hidden = true; return; }
+    if (!app.unlocked()) {
+      const ask = text("button", "Afficher les appareils (code adulte)", "button secondary");
+      ask.type = "button";
+      ask.onclick = () => { if (app.adult()) devices(); };
+      $("devices").replaceChildren(ask);
+      box.hidden = false;
+      return;
+    }
     try {
       const list = (await request("/api/v1/devices")).devices;
       $("devices").replaceChildren(...list.map((d) => {
@@ -94,6 +102,7 @@ export function initCentral(app, onChange) {
         const button = text("button", "Déconnecter", "button secondary");
         button.type = "button";
         button.onclick = async () => {
+          if (!app.adult()) return;
           if (!confirm(d.self ? "Déconnecter cet appareil de la centrale ? Il faudra l'appairer de nouveau." : `Déconnecter « ${d.name} » ? Il faudra l'appairer de nouveau.`)) return;
           try {
             await request("/api/v1/devices/revoke", { id: d.id });

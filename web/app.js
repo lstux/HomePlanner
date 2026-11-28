@@ -5,7 +5,7 @@ import { defaultConfig } from "./data.js";
 import { initCentral } from "./central.js";
 import { stable } from "./sync.js";
 import { loadLists, saveLists } from "./store.js";
-import { askAdult, pinHash, validPin, lockNow, pinsOf, expireReset, resetHoursLeft } from "./lock.js";
+import { askAdult, isUnlocked, pinHash, validPin, lockNow, pinsOf, expireReset, resetHoursLeft } from "./lock.js";
 import { initShopping } from "./shopping.js";
 import { initWeather } from "./weather.js";
 import { initMap } from "./map.js";
@@ -229,13 +229,14 @@ function handle(r) {
 }
 function renderPins() {
   const pins = draft.pins || [];
-  $("pin-state").textContent = pins.length ? "" : "Aucun code : tout le monde peut modifier les réglages.";
+  $("pin-state").textContent = pins.length ? "" : "Aucun code : tout le monde peut voir les appareils, restaurer une sauvegarde et changer les codes.";
   $("pin-list").replaceChildren(...pins.map((p, i) => el("div", { className: "row" },
     input("text", p.name, (v) => (p.name = v), { maxLength: 20, ariaLabel: "Nom de l'adulte" }),
     el("span", { className: "muted", textContent: "code actif" }),
-    small("✕", () => { pins.splice(i, 1); renderPins(); }, "Retirer ce code"))));
+    small("✕", () => { if (!adult()) return; pins.splice(i, 1); renderPins(); }, "Retirer ce code"))));
 }
 function addPin() {
+  if (!adult()) return false;
   const code = $("pin").value.trim();
   if (!validPin(code)) { alert("Le code adulte doit contenir 4 à 8 chiffres."); return false; }
   const name = $("pin-name").value.trim() || `Adulte ${(draft.pins || []).length + 1}`;
@@ -388,6 +389,8 @@ const central = initCentral({
   get progress() { return progress; },
   lists,
   meta,
+  adult,
+  unlocked: () => isUnlocked(config),
   canApplyConfig: () => $("settings").hidden,
   save: saveAll,
 }, (result) => {
@@ -395,7 +398,6 @@ const central = initCentral({
   if (result.configChanged || result.progressChanged || result.listsChanged) { followMoment(); renderView(); }
 });
 $("open-settings").onclick = () => {
-  if (!adult()) return;
   draft = structuredClone(config);
   if (pinsOf(draft).length) draft.pins = pinsOf(draft);
   delete draft.pin;
@@ -428,7 +430,7 @@ $("backup-export").onclick = () => {
   el("a", { href: url, download: backupName(dateKey(new Date())) }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 };
-$("backup-import").onclick = () => $("backup-file").click();
+$("backup-import").onclick = () => { if (adult()) $("backup-file").click(); };
 $("backup-file").onchange = async (e) => {
   const file = e.target.files[0];
   e.target.value = "";

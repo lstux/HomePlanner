@@ -9,6 +9,8 @@ export function pinHash(pin) {
 }
 export const validPin = (pin) => /^\d{4,8}$/.test(pin);
 export const lockNow = () => (until = 0);
+// Adulte déjà reconnu (ou aucun code défini) : sans rien demander.
+export const isUnlocked = (config, now = Date.now()) => !pinsOf(config).length || now < until;
 
 const RESET_MS = 24 * 3600 * 1000;
 // Un code par adulte ; « pin » est l'ancien code unique.
