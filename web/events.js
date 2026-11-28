@@ -38,7 +38,14 @@ export function barBackground(event, people) {
 }
 
 const isDate = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d + "T00:00:00Z")) && addDays(d, 0) === d;
-export const allEvents = (lists) => EVENT_LISTS.flatMap((list) => alive(lists[list] || {}).filter((e) => isDate(e.date)).map((e) => ({ ...e, list })));
+// Anniversaires : déduits de la fiche de chaque personne (réglages), jamais stockés comme événements.
+export const birthdays = (config) => persons(config).map((p, i) => ({ p, birth: [...config.members, ...(Array.isArray(config.adults) ? config.adults : [])][i]?.birth }))
+  .filter(({ birth }) => isDate(birth))
+  .map(({ p, birth }) => ({ id: `birth-${p.id}`, title: p.name, date: birth, yearly: true, who: [p.id], birthday: true }));
+export const allEvents = (lists, config) => [
+  ...EVENT_LISTS.flatMap((list) => alive(lists[list] || {}).filter((e) => isDate(e.date)).map((e) => ({ ...e, list }))),
+  ...(config ? birthdays(config) : []),
+];
 
 // La liste la moins remplie accueille un nouvel événement.
 export function roomiest(lists) {

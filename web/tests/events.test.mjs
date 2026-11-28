@@ -80,3 +80,15 @@ test("agenda : listes partagées, sauvegarde et ménage", () => {
   assert.equal(allEvents(lists).length, 401);
   assert.equal(mergeItems(lists.events0, {}).old.x, 1);
 });
+
+import { birthdays } from "../events.js";
+test("anniversaires : déduits des fiches, chaque année, avec l'âge", () => {
+  const config = { members: [{ id: "m1", name: "Léa", birth: "2019-12-03" }, { id: "m2", name: "Sans" }], adults: [{ id: "a1", name: "Max", birth: "pas-une-date" }] };
+  const list = birthdays(config);
+  assert.equal(list.length, 1);
+  assert.deepEqual([list[0].title, list[0].yearly, list[0].who, list[0].birthday], ["Léa", true, ["m1"], true]);
+  const occ = occurrences(allEvents({}, config), "2026-12-01", "2026-12-31");
+  assert.equal(occ.length, 1);
+  assert.equal(occ[0].start, "2026-12-03");
+  assert.equal(allEvents({}).length, 0);
+});

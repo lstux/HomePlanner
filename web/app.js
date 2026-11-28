@@ -14,7 +14,7 @@ import { initBins } from "./bins.js";
 import { makeBackup, readBackup, restore, backupName, MAX_FILE } from "./backup.js";
 import { initDashboard } from "./dashboard.js";
 import { initAgenda } from "./agenda.js";
-import { persons, PALETTE, EVENT_LISTS } from "./events.js";
+import { localDate, persons, PALETTE, EVENT_LISTS } from "./events.js";
 import { activeMembers } from "./moments.js";
 import { $, el } from "./dom.js";
 
@@ -255,7 +255,9 @@ function personRow(p, color, onremove) {
   }));
   return el("div", { className: "person" }, el("div", { className: "row" },
     input("text", p.name, (v) => (p.name = v), { maxLength: 20, ariaLabel: "Prénom" }),
-    small("✕", onremove, "Retirer")), swatches);
+    small("✕", onremove, "Retirer")), swatches,
+    el("label", { className: "birth" }, el("span", { textContent: "🎂 Anniversaire" }),
+      input("date", p.birth || "", (v) => { if (v) p.birth = v; else delete p.birth; }, { ariaLabel: "Date de naissance", max: localDate(new Date()) })));
 }
 function renderPeople() {
   const colors = new Map(persons(draft).map((p) => [p.id, p.color]));

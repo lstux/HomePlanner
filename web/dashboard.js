@@ -38,14 +38,14 @@ export function initDashboard(app, { weather, bins, agenda, open }) {
     }
 
     const today = localDate(now), people = persons(app.config);
-    const soon = upcoming(allEvents(app.lists), now);
+    const soon = upcoming(allEvents(app.lists, app.config), now);
     const heading = (date) => (date === today ? "Aujourd'hui" : date === addDays(today, 1) ? "Demain" : dayName(date));
     $("dash-agenda-list").replaceChildren(...soon.flatMap((day) => [
       el("small", { className: "dash-date", textContent: heading(day.date) }),
       ...day.items.map((o) => agenda.line(o, people, () => open("agenda")))]));
     if (!soon.length) $("dash-agenda-list").replaceChildren(el("p", { className: "muted", textContent: "Rien de prévu." }));
 
-    const items = alive(app.lists.shopping).filter((i) => !i.done).map((i) => i.name).sort((a, b) => a.localeCompare(b, "fr"));
+    const items = [...new Set(alive(app.lists.shopping).filter((i) => !i.done && !i.group).map((i) => i.name))].sort((a, b) => a.localeCompare(b, "fr"));
     $("dash-shopping").hidden = !items.length;
     $("dash-shopping-text").textContent = `${items.length} article${items.length > 1 ? "s" : ""} : ${items.slice(0, 5).join(", ")}${items.length > 5 ? "…" : ""}`;
 
