@@ -130,6 +130,22 @@ limits=["La centrale et la montre n'ont pas encore été essayées en vrai, ni l
  "Le mode adulte arrête un enfant, pas quelqu'un de motivé.",
  "Le compactage du journal de la microSD (firmware 0.5.0) n'a été testé qu'en simulation, coupures de courant comprises : à éprouver sur la vraie carte avant de s'y fier tous les jours.",
  "La position des proches est saisie à la main. Rien n'est suivi."]
+# Points ouverts : à tenir à jour (retirer ce qui est réglé, ajouter ce qui apparaît).
+pending=[
+ "Carte « C3 super mini » comme centrale sans écran (bouton BOOT, voyant, carte SD en SPI) : savoir si un module microSD est disponible.",
+ "Protéger la suppression d'un événement de l'agenda par le code adulte ?",
+ "Second appareil ESP32-S3 : référence à donner.",
+ "Consommation de la C6 avec l'écran en veille : comparer au 177 mA d'avant.",
+ "Pas encore essayé sur le vrai matériel : T-HMI, nouveaux écrans de la C6, appairage par bouton, échange de code de la montre, reprise de la carte SD.",
+ "Retirer le code des réglages : à préciser (sécurité de l'appairage et liste des appareils).",
+ "Synchro partagée entre foyers (PocketBase) : document de conception à écrire, d'abord agenda commun et anniversaires, puis messages et photos.",
+ "Plus tard : avatars, rappels et import de l'agenda, mises à jour du firmware par Wi-Fi, notifications.",
+]
+# Sessions Claude qui ont touché au projet : y ajouter la sienne (titre, lien) si elle n'y est pas.
+sessions=[
+ ("HomePlanner : centrale, courses, agenda","https://claude.ai/code/session_017uTLcXxC91Ezahr1MjReBT"),
+]
+
 page=f'''<!doctype html>
 <html lang="fr">
 <head>
@@ -163,6 +179,8 @@ textarea{{width:100%;margin-top:8px;font:inherit;background:var(--card);color:va
 {body}
 <section id="depannage"><h2>Dépannage</h2><ul class="plain">{"".join(f"<li><p><b>{q}</b><br>{a}</p></li>" for q,a in trouble)}</ul></section>
 <section><h2>Limites connues</h2><ul>{"".join(f"<li>{l}</li>" for l in limits)}</ul></section>
+<section id="suspens"><h2>Points en suspens</h2><ul>{"".join(f"<li>{l}</li>" for l in pending)}</ul></section>
+<section id="conversations"><h2>Conversations</h2><p>Sessions Claude qui ont modifié ce projet.</p><ul>{"".join(f'<li><a href="{u}">{t}</a></li>' for t,u in sessions)}</ul></section>
 <section id="rapport"><h2>Mon rapport</h2><p><button type="button" id="copy">Copier le rapport</button> <span id="copied" role="status"></span></p><textarea id="report" rows="8" readonly aria-label="Rapport"></textarea></section>
 </main>
 <script>
