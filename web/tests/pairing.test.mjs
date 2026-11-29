@@ -6,8 +6,8 @@ const httpError = (status) => Object.assign(new Error("http " + status), { statu
 
 test("code de la maison : une seule requête", async () => {
   const calls = [];
-  const result = await pair(async (path, body) => (calls.push([path, body]), { token: "JETON" }), { name: "Tel", code: "ABCD2345" });
-  assert.deepEqual(result, { token: "JETON" });
+  const result = await pair(async (path, body) => (calls.push([path, body]), { token: "JETON", admin: false }), { name: "Tel", code: "ABCD2345" });
+  assert.deepEqual(result, { token: "JETON", admin: false });
   assert.deepEqual(calls, [["/api/v1/pairing/claim", { code: "ABCD2345", name: "Tel" }]]);
 });
 
@@ -22,10 +22,10 @@ test("bouton : on attend l'appui puis on reçoit le jeton", async () => {
   const request = async (path, body) => {
     if (path.endsWith("/request")) return { request_id: "REQ" };
     assert.equal(body.request_id, "REQ");
-    return ++polls < 3 ? { status: "waiting" } : { token: "JETON" };
+    return ++polls < 3 ? { status: "waiting" } : { token: "JETON", admin: false };
   };
   const result = await pair(request, { name: "Tel", onWaiting: () => waiting++, wait: async (ms) => { assert.equal(ms, POLL_MS); clock += ms; }, now: () => clock });
-  assert.deepEqual(result, { token: "JETON" });
+  assert.deepEqual(result, { token: "JETON", admin: false });
   assert.equal(waiting, 1);
   assert.equal(polls, 3);
 });

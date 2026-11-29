@@ -5,7 +5,7 @@ import { defaultConfig } from "./data.js";
 import { initCentral } from "./central.js";
 import { stable } from "./sync.js";
 import { loadLists, saveLists } from "./store.js";
-import { askAdult, isUnlocked, pinHash, validPin, lockNow, pinsOf, expireReset, resetHoursLeft } from "./lock.js";
+import { choices, needsIdentity, personOf } from "./rights.js";
 import { initShopping } from "./shopping.js";
 import { initWeather } from "./weather.js";
 import { initMap } from "./map.js";
@@ -93,10 +93,11 @@ function renderAnchor(r, done) {
     saveProgress(progress); central.soon(); render();
   };
 }
-function renderPinNotice() {
-  const hours = resetHoursLeft(config);
-  $("pin-notice").hidden = hours === null || (view !== "home" && view !== "dashboard");
-  if (hours !== null) $("pin-notice-text").textContent = `Codes adultes effacés dans ${hours} h (code oublié).`;
+// Demandes d'identité à valider : prévenir les adultes sur l'accueil et la routine.
+function renderRequests() {
+  const waiting = central.requests();
+  $("request-notice").hidden = !(waiting > 0 && central.can() && (view === "home" || view === "dashboard"));
+  $("request-notice-text").textContent = waiting > 1 ? `${waiting} appareils attendent ta validation.` : "Un appareil attend ta validation.";
 }
 let shownState = "";
 function tickTiming() {
@@ -134,7 +135,7 @@ function render() {
 
   renderTiming(r, info);
   renderAnchor(r, done);
-  renderPinNotice();
+  renderRequests();
   $("progress-bar").style.width = info.total ? `${(100 * info.doneCount) / info.total}%` : "0";
   $("progress-text").textContent = `${info.doneCount} / ${info.total}`;
 
@@ -227,25 +228,6 @@ function handle(r) {
   };
   return grip;
 }
-function renderPins() {
-  const pins = draft.pins || [];
-  $("pin-state").textContent = pins.length ? "" : "Aucun code : tout le monde peut voir les appareils, restaurer une sauvegarde et changer les codes.";
-  $("pin-list").replaceChildren(...pins.map((p, i) => el("div", { className: "row" },
-    input("text", p.name, (v) => (p.name = v), { maxLength: 20, ariaLabel: "Nom de l'adulte" }),
-    el("span", { className: "muted", textContent: "code actif" }),
-    small("✕", () => { if (!adult()) return; pins.splice(i, 1); renderPins(); }, "Retirer ce code"))));
-}
-function addPin() {
-  if (!adult()) return false;
-  const code = $("pin").value.trim();
-  if (!validPin(code)) { alert("Le code adulte doit contenir 4 à 8 chiffres."); return false; }
-  const name = $("pin-name").value.trim() || `Adulte ${(draft.pins || []).length + 1}`;
-  const pins = (draft.pins || []).filter((p) => p.name !== name); // même nom : nouveau code
-  draft.pins = [...pins, { name, hash: pinHash(code) }];
-  $("pin").value = ""; $("pin-name").value = ""; lockNow(); renderPins();
-  return true;
-}
-
 // Une personne : prénom, couleur parmi la palette, retrait.
 function personRow(p, color, onremove) {
   const swatches = el("div", { className: "swatches" }, ...PALETTE.map((c, i) => {
@@ -333,7 +315,7 @@ function show(name) {
   for (const tab of document.querySelectorAll("[data-view]")) tab.setAttribute("aria-current", String(tab.dataset.view === name));
   $("tabs").hidden = name === "settings";
   window.scrollTo(0, 0);
-  renderPinNotice();
+  renderRequests();
   renderView();
 }
 // Pendant une routine on l'affiche, sinon l'accueil. On ne bascule qu'au changement de situation,
@@ -362,11 +344,11 @@ function renderView() {
 }
 function saveAll() { saveConfig(config); saveProgress(progress); saveMeta(meta); saveLists(lists); }
 
-// Autorisation adulte ; gère aussi l'effacement d'un code oublié.
+// Droits d'adulte : admin ou adulte validé par la centrale (téléphone seul : tout est permis).
 function adult() {
-  const answer = askAdult(config);
-  if (answer === "reset" || answer === "changed") { meta.dirty = true; saveAll(); central.soon(); renderPinNotice(); }
-  return answer === true || answer === "reset";
+  if (central.can()) return true;
+  alert("Réservé aux adultes validés. Choisis qui tu es dans Réglages → Moi ; un adulte devra confirmer.");
+  return false;
 }
 const shared = {
   get config() { return config; },
@@ -390,21 +372,70 @@ const central = initCentral({
   lists,
   meta,
   adult,
-  unlocked: () => isUnlocked(config),
   canApplyConfig: () => $("settings").hidden,
+  identityChanged: () => onIdentity(),
   save: saveAll,
 }, (result) => {
   if (result.replacedLocalConfig) alert("Les réglages avaient aussi changé sur un autre appareil : ceux de la maison ont été repris.");
   if (result.configChanged || result.progressChanged || result.listsChanged) { followMoment(); renderView(); }
 });
-$("open-settings").onclick = () => {
-  draft = structuredClone(config);
-  if (pinsOf(draft).length) draft.pins = pinsOf(draft);
-  delete draft.pin;
-  $("pin").value = ""; $("pin-name").value = ""; renderPins(); renderSettings(); show("settings"); central.devices();
+// ---------- Qui je suis, et réglages par onglets ----------
+let pane = "me", whoSkipped = false;
+function showPane(name) {
+  pane = name;
+  for (const b of $("settings-tabs").children) b.setAttribute("aria-pressed", String(b.dataset.pane === name));
+  for (const panel of document.querySelectorAll("#settings [data-pane].panel")) panel.hidden = panel.dataset.pane !== name;
+  document.querySelector("#settings .save-bar").classList.toggle("only-close", name !== "home" && name !== "routines");
+  if (name === "devices") central.devices();
+}
+function renderMe() {
+  const me = central.me(), person = me && personOf(config, me.member), paired = central.paired();
+  const line = (text, className = "") => el("p", { className, textContent: text });
+  $("me-card").replaceChildren(...(!paired
+    ? [line("Cet appareil n'est pas relié à une centrale : tout est permis. Relie-le plus bas pour partager avec la famille.", "muted")]
+    : !me ? [line("Connexion à la centrale…", "muted")]
+    : [line(person ? `Je suis ${person.name}` : "Je n'ai pas encore choisi qui je suis", "me-name"),
+       line(me.admin ? "Admin de la maison" : !person ? "Sans droits particuliers" : !me.ok ? "En attente de validation par un adulte" : me.kind === 2 ? "Adulte" : "Enfant", "muted")]));
+  $("me-change").hidden = !paired || !me;
+  // Sections réservées aux adultes : cachées tant qu'on n'en est pas un.
+  const allowed = central.can();
+  for (const b of $("settings-tabs").querySelectorAll("[data-adult]")) b.hidden = !allowed;
+  if (!allowed && pane !== "me" && pane !== "more") showPane("me");
+}
+function renderWho() {
+  const me = central.me(), list = choices(config);
+  const open = central.paired() && !!me && needsIdentity(config, me) && !whoSkipped;
+  $("who").hidden = !open;
+  if (!open) return;
+  $("who-empty").hidden = list.length > 0;
+  $("who-settings").hidden = !me.admin;
+  $("who-list").replaceChildren(...list.map((p) => {
+    const b = el("button", { type: "button", className: "button secondary who-choice", textContent: `${p.name || "Sans prénom"}${p.kind === 2 ? " · adulte" : ""}` });
+    if (p.color) b.style.background = p.color;
+    b.onclick = async () => {
+      b.disabled = true;
+      try { await central.identify(p.id, p.kind); if (p.kind === 1) { memberId = p.id; reaction = null; } onIdentity(); renderView(); }
+      catch { alert("Impossible de joindre la centrale : réessaie."); b.disabled = false; }
+    };
+    return b;
+  }));
+}
+function onIdentity() { renderMe(); renderWho(); renderRequests(); }
+$("who-later").onclick = () => { whoSkipped = true; renderWho(); };
+$("who-settings").onclick = () => { whoSkipped = true; renderWho(); openSettings("home"); };
+$("me-change").onclick = () => { whoSkipped = false; renderWho(); };
+$("request-open").onclick = () => openSettings("devices");
+for (const b of $("settings-tabs").children) b.onclick = () => showPane(b.dataset.pane);
+$("recover-admin").onclick = async () => {
+  if (!central.paired() && !$("server-url").value.trim()) { alert("Saisis d'abord l'adresse de la centrale."); return; }
+  try { await central.recover(); } catch (error) { alert(error.message); }
 };
-$("pin-add").onclick = addPin;
-$("pin-cancel").onclick = () => { delete config.pinReset; meta.dirty = true; saveAll(); central.soon(); renderPinNotice(); };
+function openSettings(name = "me") {
+  draft = structuredClone(config);
+  delete draft.pin; delete draft.pins; delete draft.pinReset;
+  renderSettings(); renderMe(); show("settings"); showPane(central.can() ? name : "me");
+}
+$("open-settings").onclick = () => openSettings();
 for (const tab of document.querySelectorAll("[data-view]")) tab.onclick = () => show(tab.dataset.view);
 $("weather-chip").onclick = () => show("weather");
 $("bins-dates").onclick = () => show("bins");
@@ -412,10 +443,9 @@ $("cancel-settings").onclick = () => { showMoment(); central.sync(); };
 $("add-member").onclick = () => { draft.members.push({ id: uid(), name: "" }); renderSettings(); };
 $("add-adult").onclick = () => { (draft.adults ||= []).push({ id: uid(), name: "" }); renderSettings(); };
 $("holidays").onchange = (e) => (draft.holidays = e.target.checked);
-$("reset-config").onclick = () => { if (confirm("Revenir aux routines par défaut ?")) { draft = { ...defaultConfig(), pins: draft.pins, adults: draft.adults }; renderPins(); renderSettings(); } };
+$("reset-config").onclick = () => { if (confirm("Revenir aux routines par défaut ?")) { draft = { ...defaultConfig(), adults: draft.adults }; renderSettings(); } };
 $("save-settings").onclick = () => {
-  if ($("pin").value.trim() && !addPin()) return;
-  if (!draft.pins?.length) { delete draft.pins; delete draft.pinReset; }
+  if (!adult()) return;
   draft.members.forEach((m, i) => (m.name = m.name.trim() || `Enfant ${i + 1}`));
   draft.adults?.forEach((a, i) => (a.name = a.name.trim() || `Adulte ${i + 1}`));
   draft.routines.forEach((r) => r.steps.forEach((s) => (s.label = s.label.trim() || "Étape")));
@@ -455,14 +485,14 @@ $("routine-select").onchange = (e) => { manualRoutine = e.target.value; reaction
 $("reset-day").onclick = () => { if (!adult()) return; const d = doneMap(); for (const k in d) if (!k.startsWith("_at:")) d[k] = mark(d[k], false); saveProgress(progress); reaction = null; render(); central.soon(); };
 
 showMoment();
+onIdentity();
 central.sync();
 function tick() {
   if (document.hidden || view === "settings") return;
-  if (expireReset(config)) { meta.dirty = true; saveAll(); }
   if (dateKey(new Date()) !== today) render(); // nouveau jour
   followMoment();
   if (view === "home") { render(); binsView.renderHome(); weather.render(); weather.refresh(); }
-  else if (view === "dashboard") { renderPinNotice(); renderDashboard(); weather.refresh(); }
+  else if (view === "dashboard") { renderRequests(); renderDashboard(); weather.refresh(); }
   central.sync();
 }
 setInterval(tick, 15000);

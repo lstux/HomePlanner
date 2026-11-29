@@ -22,6 +22,12 @@ WebServer* http = nullptr;
 home::JournaledSyncCore** store = nullptr;
 String key;  // code d'appairage de la maison, affiché sur les écrans
 hpair::Registry registry;
+const hpair::Device* caller = nullptr;  // appareil de la requête en cours (voir authorized)
+
+// Réglages du foyer, contacts, lieux et poubelles : réservés aux adultes validés.
+bool adultOnly(const home::Command& c) {
+  return c.entity_type == "config" || (c.entity_type == "list" && (c.entity_id == "contacts" || c.entity_id == "places" || c.entity_id == "bins"));
+}
 
 void sendJson(int code, const JsonDocument& doc) {
   String body;
@@ -63,6 +69,7 @@ std::string randomText(size_t length) {
 const hpair::Device* authorized() {
   const hpair::Device* device = registry.authorize(http->header(HP_KEY_HEADER).c_str(), millis());
   if (!device) sendError(401, "pairing_key_required");
+  caller = device;
   return device;
 }
 
@@ -82,7 +89,12 @@ void handleSnapshot() {
   hpCors(*http);
   http->setContentLength(CONTENT_LENGTH_UNKNOWN);
   http->send(200, "application/json; charset=utf-8", "");
-  http->sendContent(String("{\"ok\":true,\"central_id\":\"") + centralId() +
+  // « me » : identité et droits de l'appareil ; « pending » : demandes à valider (montrées aux adultes seulement).
+  const hpair::Device& me = *caller;
+  http->sendContent(String("{\"ok\":true,\"me\":{\"member\":\"") + me.member.c_str() + "\",\"kind\":" + String(me.kind) +
+                    ",\"ok\":" + (me.ok ? "true" : "false") + ",\"admin\":" + (me.admin ? "true" : "false") +
+                    "},\"pending\":" + String(hpair::isAdult(me) ? registry.pending() : 0) +
+                    ",\"central_id\":\"" + centralId() +
                     "\",\"last_sequence\":" +
                     String(static_cast<unsigned long>(core.lastSequence())) +
                     ",\"entities\":[");
@@ -133,6 +145,7 @@ void handlePush() {
 
   // Validate the whole batch before writing anything.
   std::vector<home::Command> commands;
+  std::vector<bool> forbidden;
   size_t creations = 0;
   for (JsonObjectConst item : list) {
     home::Command c;
@@ -148,7 +161,8 @@ void handlePush() {
       return;
     }
     c.expected_revision = item["expected_revision"].as<uint32_t>();
-    if (c.action == "create") ++creations;
+    forbidden.push_back(adultOnly(c) && !hpair::isAdult(*caller));
+    if (!forbidden.back() && c.action == "create") ++creations;
     commands.push_back(c);
   }
   if (creations && (*store)->core().entities().size() + creations > kMaxEntities) {
@@ -156,18 +170,30 @@ void handlePush() {
     return;
   }
 
-  home::SyncService service(**store);
-  const home::SyncService::PushResponse pushed = service.push(commands);
-  if (!pushed.ok) {
-    sendError(503, "journal_write_failed");
-    return;
+  std::vector<home::Command> allowed;
+  for (size_t i = 0; i < commands.size(); ++i) if (!forbidden[i]) allowed.push_back(commands[i]);
+  home::SyncService::PushResponse pushed;
+  pushed.ok = true;
+  if (!allowed.empty()) {
+    home::SyncService service(**store);
+    pushed = service.push(allowed);
+    if (!pushed.ok) {
+      sendError(503, "journal_write_failed");
+      return;
+    }
   }
   DynamicJsonDocument out(2048);
   out["ok"] = true;
   JsonArray results = out.createNestedArray("results");
-  for (const home::CommandResult& r : pushed.results) {
+  size_t next = 0;
+  for (size_t i = 0; i < commands.size(); ++i) {
     JsonObject o = results.createNestedObject();
-    o["op_id"] = r.op_id.c_str();
+    o["op_id"] = commands[i].op_id.c_str();
+    if (forbidden[i]) {
+      o["status"] = "forbidden";  // droits d'adulte requis
+      continue;
+    }
+    const home::CommandResult& r = pushed.results[next++];
     o["status"] = home::resultStatusName(r.status);
     o["entity_revision"] = static_cast<uint32_t>(r.entity_revision);
     o["change_seq"] = static_cast<uint32_t>(r.change_seq);
@@ -179,7 +205,10 @@ void handlePush() {
 // sur le bouton de la centrale (écran ou non) accepte la demande.
 void handlePairingRequest() {
   const std::string request = randomText(12);
-  registry.open(request, millis());
+  StaticJsonDocument<192> in;
+  const String body = http->arg("plain");
+  const bool asAdmin = body.length() && body.length() < 160 && !deserializeJson(in, body) && in["admin"] == true;
+  registry.open(request, millis(), asAdmin);
   hpPairingRequested(static_cast<uint32_t>(http->client().remoteIP()));
   StaticJsonDocument<128> doc;
   doc["ok"] = true;
@@ -211,6 +240,7 @@ void handlePairingClaim() {
       out["ok"] = true;
       out["token"] = device.token.c_str();
       out["device_id"] = device.id.c_str();
+      out["admin"] = device.admin;
       sendJson(200, out);
       return;
     }
@@ -228,41 +258,88 @@ void handlePairingClaim() {
   }
 }
 
-// Appareils appairés ; l'application ne montre la liste qu'aux adultes.
+// Appareils appairés : un adulte validé ou un admin voit tous les appareils, les autres seulement le leur.
 void handleDevices() {
   const hpair::Device* self = authorized();
   if (!self) return;
-  DynamicJsonDocument out(1536);
+  DynamicJsonDocument out(2560);
   out["ok"] = true;
+  out["pending"] = hpair::isAdult(*self) ? registry.pending() : 0;
   JsonArray list = out.createNestedArray("devices");
   const uint32_t now = millis();
   for (const hpair::Device& d : registry.devices()) {
+    const bool mine = d.token == self->token;
+    if (!mine && !hpair::isAdult(*self)) continue;
     JsonObject o = list.createNestedObject();
     o["id"] = d.id.c_str();
     o["name"] = d.name.c_str();
-    o["self"] = d.token == self->token;
+    o["member"] = d.member.c_str();
+    o["kind"] = d.kind;
+    o["validated"] = d.ok;
+    o["admin"] = d.admin;
+    o["self"] = mine;
     if (d.seenKnown) o["seen_s_ago"] = (now - d.seen) / 1000;
     else o["seen_s_ago"] = nullptr;
   }
   sendJson(200, out);
 }
 
-void handleRevoke() {
-  if (!authorized()) return;
-  StaticJsonDocument<128> in;
-  if (deserializeJson(in, http->arg("plain"))) {
+void sendAct(hpair::Act act) {
+  switch (act) {
+    case hpair::ACT_OK: {
+      saveDevices();
+      StaticJsonDocument<64> out;
+      out["ok"] = true;
+      sendJson(200, out);
+      return;
+    }
+    case hpair::ACT_UNKNOWN: sendError(404, "unknown_device"); return;
+    default: sendError(403, "forbidden"); return;
+  }
+}
+
+bool readBody(StaticJsonDocument<256>& in) {
+  const String body = http->arg("plain");
+  if (!body.length() || body.length() > 240 || deserializeJson(in, body)) {
     sendError(400, "invalid_json");
-    return;
+    return false;
   }
-  const std::string id = in["id"] | "";
-  if (!registry.revoke(id)) {
-    sendError(404, "unknown_device");
-    return;
-  }
-  saveDevices();
-  StaticJsonDocument<64> out;
-  out["ok"] = true;
-  sendJson(200, out);
+  return true;
+}
+
+// « Qui je suis » : { member, kind: 1 enfant | 2 adulte }.
+void handleIdentify() {
+  const hpair::Device* self = authorized();
+  if (!self) return;
+  StaticJsonDocument<256> in;
+  if (!readBody(in)) return;
+  sendAct(registry.identify(self->id, in["member"] | "", in["kind"] | 0));
+}
+
+// Accepter ou refuser une demande : { id, approve }. Droits d'adulte requis.
+void handleValidate() {
+  const hpair::Device* self = authorized();
+  if (!self) return;
+  StaticJsonDocument<256> in;
+  if (!readBody(in)) return;
+  sendAct(registry.validate(self->id, in["id"] | "", in["approve"] | false));
+}
+
+// Nommer ou retirer un admin : { id, admin }. Droits d'admin requis.
+void handleAdmin() {
+  const hpair::Device* self = authorized();
+  if (!self) return;
+  StaticJsonDocument<256> in;
+  if (!readBody(in)) return;
+  sendAct(registry.setAdmin(self->id, in["id"] | "", in["admin"] | false));
+}
+
+void handleRevoke() {
+  const hpair::Device* self = authorized();
+  if (!self) return;
+  StaticJsonDocument<256> in;
+  if (!readBody(in)) return;
+  sendAct(registry.revokeBy(self->id, in["id"] | ""));
 }
 
 void handleOptions() {
@@ -331,4 +408,10 @@ void hpApiRegister(WebServer& server, home::JournaledSyncCore*& journal) {
   server.on("/api/v1/devices", HTTP_OPTIONS, handleOptions);
   server.on("/api/v1/devices/revoke", HTTP_POST, handleRevoke);
   server.on("/api/v1/devices/revoke", HTTP_OPTIONS, handleOptions);
+  server.on("/api/v1/devices/identify", HTTP_POST, handleIdentify);
+  server.on("/api/v1/devices/identify", HTTP_OPTIONS, handleOptions);
+  server.on("/api/v1/devices/validate", HTTP_POST, handleValidate);
+  server.on("/api/v1/devices/validate", HTTP_OPTIONS, handleOptions);
+  server.on("/api/v1/devices/admin", HTTP_POST, handleAdmin);
+  server.on("/api/v1/devices/admin", HTTP_OPTIONS, handleOptions);
 }

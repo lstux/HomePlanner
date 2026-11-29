@@ -9,17 +9,22 @@ def test(i,t,d=""): return ("test",i,t,d)
 def code(*l): return "<pre><code>"+html.escape("\n".join(l))+"</code></pre>"
 
 sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flasher), puis la montre (à reflasher), l'agenda et le mode paysage. Tes coches sont gardées.",[
- do("pa0","Mettre à jour la centrale (0.10.0)","Page de flash, menu de ta centrale, « Erase device » décochée. Ensuite chaque téléphone et la montre doivent s\'appairer une fois de nouveau."),
+ do("pa0","Mettre à jour la centrale (0.11.0)","Page de flash, menu de ta centrale, « Erase device » décochée. Les appareils déjà appairés restent : le plus ancien devient admin, les autres choisissent qui ils sont (voir « Utilisateurs »). Les téléphones et la montre n\'ont pas à se réappairer."),
  test("n1","Courses : groupes et vue Tout","Courses : écrire « Crémerie », « + Groupe », puis ajouter « Lait » et « Crème » dans ce groupe (menu à côté du champ). Créer un autre groupe, y mettre aussi « Crème ». Bouton « Tout » (à côté de « Par groupe ») : une seule ligne « Crème » avec les deux groupes ; la cocher coche les deux. Glisser ⠿ un article d'un groupe à l'autre ; ▲▼ sur un groupe ; ▾ pour replier."),
- test("n5","Réglages sans code","⚙️ s\'ouvre sans code. Avec un code adulte défini : la liste des appareils (Synchronisation), la restauration d\'une sauvegarde et l\'ajout/retrait d\'un code demandent le code."),
+ test("n5","Plus de code adulte","Le code adulte n\'existe plus : les droits viennent de qui tu es (voir « Utilisateurs »). ⚙️ s\'ouvre pour tout le monde, mais un enfant ou un adulte non validé ne voit que « Moi » et « Plus »."),
  test("n2","Courses : modifier au tap","Taper sur le nom d'un article le modifie (Entrée ou taper ailleurs valide, rien ne se coche). Seul le rond à droite coche."),
  test("n3","Anniversaires","Réglages : « 🎂 Anniversaire » pour une personne, enregistrer. Agenda : « 🎂 Prénom · n ans » chaque année ; il apparaît aussi sur l'accueil le jour même. Le modifier se fait dans les réglages."),
  test("n4","Agenda : dates et séjours","« + Événement » : choisir le début règle la fin au même jour, le calendrier de la fin s'ouvre au bon mois. Un séjour de 4 jours seul : chaque jour montre « ↳ Titre · jour n/4 » et un trait foncé, bien distinct du fond du week-end."),
+ test("u1","Utilisateurs : le premier appareil est admin","Sur une centrale sans appareil (ou après « unpair-all »), appairer un premier téléphone : ⚙️ → Moi indique « Admin de la maison ». Il prépare la liste du foyer (⚙️ → Foyer : enfants, adultes, anniversaires) puis choisit qui il est."),
+ test("u2","Utilisateurs : un deuxième téléphone","Appairer un autre téléphone : l\'écran « Qui es-tu ? » propose les adultes et les enfants. Après le choix : « En attente de validation ». Sur le téléphone admin, la bannière « Un appareil attend ta validation » → Voir → Valider. Le deuxième téléphone passe à « Adulte » ou « Enfant »."),
+ test("u3","Utilisateurs : droits","Un enfant ou un adulte non validé : pas d\'onglets Foyer, Appareils, Routines ; contacts, lieux et bacs refusent la modification (« Réservé aux adultes validés »). Les courses, l\'agenda et les coches restent libres."),
+ test("u4","Utilisateurs : plusieurs appareils, plusieurs admins","Un même prénom sur deux téléphones : les deux sont dans ⚙️ → Appareils. L\'admin peut « Nommer admin » un appareil validé, ou « Retirer admin » (il en reste toujours un)."),
+ test("u5","Utilisateurs : admin perdu","Sur un téléphone quelconque : ⚙️ → Moi → « Téléphone d\'admin perdu ? » : appuyer sur BOOT à la centrale. Ce téléphone devient admin."),
  test("pa1","Appairer avec le bouton","Appli : ⚙️ → Synchronisation, nom de l\'appareil, code vide, « Connecter ». La centrale affiche le code et « ou appuie sur BOOT » ; un appui court sur BOOT : l\'appli se déclare appairée sans rien saisir."),
  test("pa2","Appairer avec le code","Même chose, mais en saisissant le code affiché sur la centrale (écran d\'infos ou d\'appairage) puis « Connecter »."),
- test("pa3","Liste des appareils","⚙️ (code adulte) → Synchronisation : la liste montre chaque appareil, « cet appareil » et « vu il y a … »."),
+ test("pa3","Liste des appareils","⚙️ → Appareils (adulte) : chaque appareil avec la personne, son rôle (Admin, Adulte, Enfant, En attente de validation) et « vu il y a … »."),
  test("pa4","Déconnecter un appareil","Sur un téléphone, déconnecter l\'autre : à sa synchro suivante, il indique qu\'il n\'est plus appairé. Il se réappaire par bouton ou par code ; les autres ne sont pas touchés."),
- test("pa5","La montre","Saisir le code de la centrale sur la montre : elle se synchronise, puis la liste de l\'appli la montre comme « Montre »."),
+ test("pa5","La montre","Saisir le code de la centrale sur la montre : elle se synchronise, puis la liste de l\'appli la montre comme « Montre » (sans personne : la montre n\'a pas de droits d\'adulte)."),
  test("pa6","Code faux","Cinq codes faux de suite : « Trop d\'essais, attends quelques minutes ». Le bouton marche toujours."),
  do("th0","Débrancher la C6","Une seule centrale allumée à la fois : les deux répondent au nom <code>homeplanner.local</code>."),
  do("th1","Flasher la T-HMI",f'Sur ordinateur : <a href="{O}flash/">page d\'installation</a> (menu « Centrale · LilyGo T-HMI »), avec une microSD en FAT32 dans la carte. Aucun port : tenir BOOT en branchant.'),
@@ -134,7 +139,8 @@ limits=["La centrale et la montre n'ont pas encore été essayées en vrai, ni l
 # Points ouverts : à tenir à jour (retirer ce qui est réglé, ajouter ce qui apparaît).
 pending=[
  "Carte « C3 super mini » comme centrale sans écran (bouton BOOT, voyant, carte SD en SPI) : savoir si un module microSD est disponible.",
- "Protéger la suppression d'un événement de l'agenda par le code adulte ?",
+ "Protéger la suppression d'un événement de l'agenda (droits d'adulte) ?",
+ "Écran de la centrale : afficher les demandes de validation en attente. Montre : l'associer à un enfant.",
  "Second appareil ESP32-S3 : référence à donner.",
  "Consommation de la C6 avec l'écran en veille : comparer au 177 mA d'avant.",
  "Pas encore essayé sur le vrai matériel : T-HMI, nouveaux écrans de la C6, appairage par bouton, échange de code de la montre, reprise de la carte SD.",

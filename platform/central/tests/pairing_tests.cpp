@@ -71,6 +71,60 @@ int main() {
   assert(back.devices().size() == 1 && back.devices()[0].id == "id2");
   back.clear();
   assert(back.devices().empty() && back.dump().empty());
+  // Rôles : le premier appareil est admin ; les autres choisissent qui ils sont et attendent une validation.
+  Registry h;
+  Device first, mom, kid, spare;
+  assert(h.claimCode("K", "K", "Tel admin", 0, makeRandom, first) == CLAIM_OK && first.admin && first.ok);
+  assert(h.claimCode("K", "K", "Tel maman", 1, makeRandom, mom) == CLAIM_OK && !mom.admin && !mom.ok && mom.kind == KIND_NONE);
+  assert(h.claimCode("K", "K", "Tel Léa", 2, makeRandom, kid) == CLAIM_OK && !kid.admin);
+  assert(!isAdult(mom) && h.pending() == 0);
+  assert(h.identify(first.id, "papa", KIND_ADULT) == ACT_OK && h.find(first.id)->ok);          // admin : aucune validation
+  assert(h.identify("inconnu", "x", KIND_ADULT) == ACT_UNKNOWN);
+  assert(h.identify(mom.id, "", KIND_ADULT) == ACT_FORBIDDEN && h.identify(mom.id, "maman", 0) == ACT_FORBIDDEN);
+  assert(h.identify(mom.id, "maman", KIND_ADULT) == ACT_OK && h.identify(kid.id, "lea", KIND_CHILD) == ACT_OK);
+  assert(h.pending() == 2 && !isAdult(*h.find(mom.id)));                                       // sans droits tant que pas validée
+  assert(h.validate(kid.id, mom.id, true) == ACT_FORBIDDEN);                                  // un enfant ne valide rien
+  assert(h.validate(first.id, mom.id, true) == ACT_OK && isAdult(*h.find(mom.id)) && h.pending() == 1);
+  assert(h.validate(mom.id, kid.id, true) == ACT_OK && h.find(kid.id)->ok && !isAdult(*h.find(kid.id)));  // un adulte validé valide
+  assert(h.identify(mom.id, "maman", KIND_ADULT) == ACT_OK && !isAdult(*h.find(mom.id)));      // changer d'identité : à revalider
+  assert(h.validate(first.id, mom.id, true) == ACT_OK);
+  assert(h.validate(mom.id, first.id, false) == ACT_FORBIDDEN && h.find(first.id));            // un adulte ne retire pas un admin
+  assert(h.claimCode("K", "K", "Nouveau", 3, makeRandom, spare) == CLAIM_OK);
+  assert(h.validate(first.id, spare.id, true) == ACT_FORBIDDEN);                               // pas d'identité : rien à valider
+  assert(h.validate(first.id, spare.id, false) == ACT_OK && !h.find(spare.id));                // refusé : l'appareil est retiré
+  // Admins : on en nomme d'autres, il en reste un au moins
+  assert(h.setAdmin(mom.id, kid.id, true) == ACT_FORBIDDEN);
+  assert(h.setAdmin(first.id, mom.id, true) == ACT_OK && h.find(mom.id)->admin);
+  assert(h.setAdmin(mom.id, first.id, false) == ACT_OK && h.setAdmin(mom.id, mom.id, false) == ACT_FORBIDDEN);
+  assert(h.setAdmin(mom.id, first.id, true) == ACT_OK);
+  // Déconnexion : soi-même, un admin tout, un adulte seulement les appareils sans droits d'adulte
+  assert(h.revokeBy(kid.id, first.id) == ACT_FORBIDDEN && h.revokeBy("inconnu", kid.id) == ACT_FORBIDDEN);
+  assert(h.setAdmin(first.id, mom.id, false) == ACT_OK);
+  assert(h.revokeBy(mom.id, first.id) == ACT_FORBIDDEN);                                       // adulte validé : pas un admin
+  assert(h.revokeBy(mom.id, kid.id) == ACT_OK && !h.find(kid.id));
+  assert(h.revokeBy(mom.id, mom.id) == ACT_OK && !h.find(mom.id));                              // soi-même
+  // Stockage des rôles, et ancien format : le plus ancien appareil devient admin
+  Registry saved;
+  Device a, b;
+  assert(saved.claimCode("K", "K", "A", 0, makeRandom, a) == CLAIM_OK && saved.claimCode("K", "K", "B", 1, makeRandom, b) == CLAIM_OK);
+  saved.identify(b.id, "lea", KIND_CHILD);
+  Registry again;
+  again.load(saved.dump());
+  assert(again.find(a.id)->admin && again.find(b.id)->member == "lea" && again.find(b.id)->kind == KIND_CHILD && !again.find(b.id)->ok);
+  Registry old;
+  old.load("i1\tAncien\tjeton-assez-long-1\ni2\tAutre\tjeton-assez-long-2\n");
+  assert(old.devices().size() == 2 && old.devices()[0].admin && !old.devices()[1].admin && !old.devices()[1].ok);
+  // Récupération de l'admin par le bouton : nomme un admin sans passer par un adulte
+  Registry lost;
+  Device boss, extra;
+  assert(lost.claimCode("K", "K", "Perdu", 0, makeRandom, boss) == CLAIM_OK);
+  lost.revoke(boss.id);
+  assert(lost.claimCode("K", "K", "Autre", 1, makeRandom, extra) == CLAIM_OK && extra.admin);   // plus d'admin : le suivant l'est
+  Device rescuer;
+  lost.open("rec", 5000, true);
+  assert(lost.approve(5001) && lost.claimButton("rec", "Tel", 5002, makeRandom, rescuer) == CLAIM_OK && rescuer.admin);
+  lost.open("norm", 6000);
+  assert(lost.approve(6001) && lost.claimButton("norm", "Tel2", 6002, makeRandom, rescuer) == CLAIM_OK && !rescuer.admin);
   puts("pairing tests OK");
   return 0;
 }

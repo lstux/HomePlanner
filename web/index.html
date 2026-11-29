@@ -17,7 +17,17 @@
     <button id="open-settings" class="icon-button" type="button" aria-label="Réglages">⚙️</button>
   </header>
 
-  <p id="pin-notice" class="spare notice" hidden><span id="pin-notice-text"></span> <button id="pin-cancel" class="button secondary" type="button">Annuler</button></p>
+  <p id="request-notice" class="spare notice" hidden><span id="request-notice-text"></span> <button id="request-open" class="button secondary" type="button">Voir</button></p>
+
+  <div id="who" class="overlay" role="dialog" aria-labelledby="who-title" hidden>
+    <div class="overlay-card">
+      <h2 id="who-title">Qui es-tu ?</h2>
+      <p class="muted" id="who-hint">Choisis ton prénom : un adulte devra confirmer.</p>
+      <div id="who-list" class="who-list"></div>
+      <p id="who-empty" class="muted" hidden>Personne dans la liste du foyer pour l'instant.</p>
+      <div class="row"><button id="who-settings" class="button secondary" type="button" hidden>Régler la liste du foyer</button><button id="who-later" class="link" type="button">Plus tard</button></div>
+    </div>
+  </div>
 
   <main id="dashboard" hidden>
     <div class="side-a dash-a">
@@ -204,7 +214,27 @@
 
   <main id="settings" hidden>
     <h1>Réglages</h1>
-    <section class="panel">
+    <nav id="settings-tabs" class="seg tabs-seg" role="tablist" aria-label="Sections des réglages">
+      <button type="button" data-pane="me" aria-pressed="true">Moi</button>
+      <button type="button" data-pane="home" data-adult>Foyer</button>
+      <button type="button" data-pane="devices" data-adult>Appareils</button>
+      <button type="button" data-pane="routines" data-adult>Routines</button>
+      <button type="button" data-pane="more">Plus</button>
+    </nav>
+    <section class="panel" data-pane="me">
+      <h2>Moi</h2>
+      <div id="me-card"></div>
+      <div class="row"><button id="me-change" class="button secondary" type="button" hidden>Changer qui je suis</button></div>
+      <h3>Cet appareil et la centrale</h3>
+      <p class="muted">Partage les réglages, les courses et la progression du jour avec la centrale. Le premier appareil connecté devient admin et prépare la liste du foyer ; les suivants choisissent qui ils sont, puis un adulte confirme.</p>
+      <label class="field"><span>Adresse de la centrale (affichée sur son écran)</span><input id="server-url" type="url" placeholder="http://homeplanner.local"></label>
+      <label class="field"><span>Nom de cet appareil</span><input id="device-name" type="text" maxlength="24" autocomplete="off" placeholder="Téléphone de Léa"></label>
+      <label class="field"><span>Code d'appairage, si la centrale a un écran (sinon laisse vide et appuie sur son bouton BOOT)</span><input id="pairing-key" type="text" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+      <button id="save-server" class="button secondary" type="button">Connecter</button>
+      <p id="server-state" role="status">Non configurée</p>
+      <button id="recover-admin" class="link" type="button">Téléphone d'admin perdu ? Devenir admin avec le bouton de la centrale</button>
+    </section>
+    <section class="panel" data-pane="home" hidden>
       <h2>La famille</h2>
       <div id="member-list"></div>
       <button id="add-member" class="button secondary" type="button">+ Ajouter un enfant</button>
@@ -213,45 +243,28 @@
       <div id="adult-list"></div>
       <button id="add-adult" class="button secondary" type="button">+ Ajouter un adulte</button>
     </section>
-    <section class="panel">
+    <section class="panel" data-pane="devices" hidden>
+      <h2>Appareils</h2>
+      <p class="muted">Les appareils reliés à la centrale. Un adulte confirme qui est qui ; sans confirmation, un appareil n'a aucun droit d'adulte.</p>
+      <div id="devices"></div>
+    </section>
+    <section class="panel" data-pane="routines" hidden>
       <h2>Routines</h2>
       <label class="inline"><input id="holidays" type="checkbox"> Mode vacances</label>
       <div id="routine-list"></div>
       <button id="reset-config" class="link" type="button">Revenir aux routines par défaut</button>
     </section>
-    <section class="panel">
-      <h2>Mode adulte</h2>
-      <p class="muted">Un code protège la liste des appareils reliés, la restauration d'une sauvegarde, les codes eux-mêmes, la remise à zéro, les contacts et les lieux. Les réglages s'ouvrent librement. Les cases des routines restent libres. C'est un garde-fou, pas un coffre-fort.</p>
-      <p id="pin-state" class="muted"></p>
-      <div id="pin-list"></div>
-      <label class="field"><span>Ajouter un adulte, ou redonner un code (même nom)</span><input id="pin-name" type="text" maxlength="20" placeholder="Prénom de l'adulte" autocomplete="off"></label>
-      <label class="field"><span>Code (4 à 8 chiffres)</span><input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label>
-      <button id="pin-add" class="button secondary" type="button">+ Ajouter ce code</button>
-    </section>
-    <section class="panel">
+    <section class="panel" data-pane="more" hidden>
       <h2>Sauvegarde</h2>
-      <p class="muted">Un fichier avec les réglages, routines, agenda, contacts, lieux, courses et poubelles. Les contacts y sont lisibles par n'importe qui : garde-le pour toi. Les codes adultes et les cases du jour n'y sont pas.</p>
+      <p class="muted">Un fichier avec les réglages, routines, agenda, contacts, lieux, courses et poubelles. Les contacts y sont lisibles par n'importe qui : garde-le pour toi. Les cases du jour n'y sont pas.</p>
       <div class="row"><button id="backup-export" class="button secondary" type="button">Exporter</button><button id="backup-import" class="button secondary" type="button">Importer…</button></div>
       <input id="backup-file" type="file" accept=".json,application/json" hidden>
+      <p class="muted"><a href="./guide/">Guide d'installation et de test</a><br><a href="./flash/">Installer la centrale ou la montre (ordinateur)</a></p>
     </section>
-    <p class="muted"><a href="./guide/">Guide d'installation et de test</a><br><a href="./flash/">Installer la centrale ou la montre (ordinateur)</a></p>
     <div class="save-bar">
-      <button id="cancel-settings" class="button secondary" type="button">Annuler</button>
+      <button id="cancel-settings" class="button secondary" type="button">Fermer</button>
       <button id="save-settings" class="button" type="button">Enregistrer</button>
     </div>
-    <details class="panel">
-      <summary>Synchronisation avec la maison</summary>
-      <p class="muted">Partage les réglages et la progression du jour entre les téléphones, via la centrale C6. Sur le premier téléphone connecté, ses réglages deviennent ceux de la maison ; les suivants les reprennent.</p>
-      <label class="field"><span>Adresse de la centrale (affichée sur son écran)</span><input id="server-url" type="url" placeholder="http://homeplanner.local"></label>
-      <label class="field"><span>Nom de cet appareil</span><input id="device-name" type="text" maxlength="24" autocomplete="off" placeholder="Téléphone de Léa"></label>
-      <label class="field"><span>Code d'appairage, si la centrale a un écran (sinon laisse vide et appuie sur son bouton BOOT)</span><input id="pairing-key" type="text" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
-      <button id="save-server" class="button secondary" type="button">Connecter</button>
-      <p id="server-state" role="status">Non configurée</p>
-      <div id="device-list" hidden>
-        <p class="muted"><strong>Appareils connectés à la centrale</strong></p>
-        <div id="devices"></div>
-      </div>
-    </details>
   </main>
   <nav id="tabs" class="tabs" aria-label="Rubriques">
     <button type="button" data-view="dashboard"><span>🏠</span>Accueil</button>
