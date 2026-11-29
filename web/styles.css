@@ -298,3 +298,7 @@ form.panel .row { flex-wrap: wrap; }
 #shopping-list .group { grid-column: 1 / -1; }
 .person .birth { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; font-size: 14px; }
 .person .birth input { flex: 1; min-width: 0; }
+.seg { display: inline-flex; border: 2px solid #2f6b52; border-radius: 10px; overflow: hidden; }
+.seg[hidden] { display: none; }
+.seg button { border: 0; background: #fff; color: #2f6b52; font-weight: 800; font-size: 14px; padding: 6px 12px; }
+.seg button[aria-pressed=true] { background: #2f6b52; color: #fff; }
