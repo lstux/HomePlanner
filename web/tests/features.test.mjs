@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { askAdult, pinHash, lockNow, validPin, resetHoursLeft, expireReset } from "../lock.js";
 import { describe, advice } from "../weather.js";
 import { distanceKm, formatKm, whereIs, nearbyPlace } from "../map.js";
 import { parseAddresses } from "../geo.js";
@@ -8,33 +7,7 @@ import { BASES } from "../basemaps.js";
 import { DEFAULT_BINS, holidays, holidayBefore, collections, reminder } from "../bins.js";
 import { telLink } from "../contacts.js";
 
-test("mode adulte : code demandé, puis déverrouillé quelques minutes", () => {
-  lockNow();
-  const config = { pin: pinHash("2580") };
-  assert.ok(validPin("2580") && !validPin("12") && !validPin("abcd"));
-  assert.equal(askAdult(config, () => "1111", () => {}, 1000), false);
-  assert.equal(askAdult(config, () => null, () => {}, 1000), false);
-  assert.equal(askAdult(config, () => "2580", () => {}, 1000), true);
-  assert.equal(askAdult(config, () => assert.fail("déjà déverrouillé"), () => {}, 2000), true);
-  assert.equal(askAdult(config, () => null, () => {}, 1000 + 6 * 60000), false);
-});
 
-test("un code par adulte ; code oublié : effacement après 24 h", () => {
-  lockNow();
-  const config = { pins: [{ name: "A", hash: pinHash("2580") }, { name: "B", hash: pinHash("1357") }] };
-  assert.equal(askAdult(config, () => "1357", () => {}, 1000), true);
-  lockNow();
-  const forgot = (agree, now) => askAdult(config, () => "oubli", () => {}, now, () => agree);
-  assert.equal(forgot(false, 5000), false);
-  assert.equal(config.pinReset, undefined);
-  assert.equal(forgot(true, 5000), "changed");
-  assert.equal(resetHoursLeft(config, 5000 + 3600000), 23);
-  assert.equal(forgot(true, 9000), false); // déjà demandé
-  assert.equal(expireReset(config, 5000 + 23 * 3600000), false);
-  assert.equal(askAdult(config, () => assert.fail(), () => {}, 5000 + 24 * 3600000), "reset");
-  assert.equal(config.pins, undefined);
-  assert.equal(resetHoursLeft(config), null);
-});
 
 test("météo : description et conseil", () => {
   assert.equal(describe(0)[1], "Grand soleil");
@@ -103,16 +76,4 @@ test("poubelles : rappel de la veille au soir jusqu'à 16 h, tant que ce n'est p
   assert.equal(at(25, 20, out), null);
   assert.equal(at(26, 7, out), null);
   assert.equal(at(30, 20).items[0].rule.id, "reste");
-});
-
-import { isUnlocked } from "../lock.js";
-test("isUnlocked : libre sans code, fermé avec un code, ouvert après le bon code", () => {
-  lockNow();
-  assert.equal(isUnlocked({}), true);
-  const config = { pins: [{ name: "A", hash: pinHash("1234") }] };
-  assert.equal(isUnlocked(config), false);
-  assert.equal(askAdult(config, () => "1234"), true);
-  assert.equal(isUnlocked(config), true);
-  lockNow();
-  assert.equal(isUnlocked(config), false);
 });

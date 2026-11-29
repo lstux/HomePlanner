@@ -1,6 +1,7 @@
 // Liaison avec la centrale : adresse, appairage (code ou bouton), appareils connectés et planification de la synchro.
 import { syncOnce } from "./sync.js";
 import { pair, seenText } from "./pairing.js";
+import { canAct, roleText, deviceTitle, sortDevices } from "./rights.js";
 
 const $ = (id) => document.getElementById(id);
 const read = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
@@ -10,6 +11,9 @@ let server = read("home.server");
 // Jeton propre à cet appareil, remis par la centrale à l'appairage.
 let key = read("home.key");
 let deviceName = read("home.deviceName") || "Téléphone";
+// Identité de cet appareil (donnée par la centrale), gardée pour les moments hors ligne.
+let me = (() => { try { return JSON.parse(read("home.me")); } catch { return null; } })();
+let requests = 0;
 
 async function request(path, body) {
   const url = new URL(server + path);
@@ -30,6 +34,12 @@ async function request(path, body) {
 // app : voir syncOnce ; onChange(result) rafraîchit l'écran.
 export function initCentral(app, onChange) {
   let running = null, again = false, timer;
+  const setMe = (value, waiting) => {
+    const changed = JSON.stringify(value) !== JSON.stringify(me) || waiting !== requests;
+    me = value; requests = waiting || 0;
+    keep("home.me", JSON.stringify(me));
+    if (changed) app.identityChanged?.();
+  };
   const status = (text, ok) => {
     for (const id of ["sync-state", "server-state"]) { $(id).textContent = text; $(id).dataset.ok = ok; }
     $("sync-state").hidden = !server || !key;
@@ -41,6 +51,7 @@ export function initCentral(app, onChange) {
     running = (async () => {
       try {
         const result = await syncOnce(app, request);
+        if (result.me) setMe(result.me, result.requests);
         if (result.oldFirmware) status("Courses et contacts non partagés : firmware de la centrale à mettre à jour.", false);
         else if (result.tooBig.length) status("Une liste est trop longue pour la centrale : supprime des éléments.", false);
         else status(result.pending ? "Synchronisation en cours…" : "Synchronisé avec la maison", true);
@@ -60,7 +71,7 @@ export function initCentral(app, onChange) {
   }
   function soon() { clearTimeout(timer); timer = setTimeout(sync, 800); }
 
-  function forget() { key = ""; keep("home.key", ""); $("device-list").hidden = true; }
+  function forget() { key = ""; keep("home.key", ""); me = null; keep("home.me", "null"); requests = 0; $("devices").replaceChildren(); app.identityChanged?.(); }
 
   let attempt = 0;
   // Code saisi (centrale avec écran) ou appui sur le bouton de la centrale.
@@ -80,43 +91,72 @@ export function initCentral(app, onChange) {
   }
 
   const text = (tag, content, className) => Object.assign(document.createElement(tag), { textContent: content, className: className || "" });
-  // Liste des appareils connectés (les réglages sont réservés aux adultes).
+  // Liste des appareils connectés : adultes et admins voient tout et traitent les demandes.
   async function devices() {
-    const box = $("device-list");
-    if (!server || !key) { box.hidden = true; return; }
-    if (!app.unlocked()) {
-      const ask = text("button", "Afficher les appareils (code adulte)", "button secondary");
-      ask.type = "button";
-      ask.onclick = () => { if (app.adult()) devices(); };
-      $("devices").replaceChildren(ask);
-      box.hidden = false;
-      return;
-    }
+    const box = $("devices");
+    if (!server || !key) { box.replaceChildren(text("p", "Connecte d'abord cet appareil à la centrale (onglet Moi).", "muted")); return; }
     try {
-      const list = (await request("/api/v1/devices")).devices;
-      $("devices").replaceChildren(...list.map((d) => {
-        const row = text("div", "", "row");
+      const answer = await request("/api/v1/devices");
+      const self = answer.devices.find((d) => d.self);
+      if (self) setMe({ member: self.member, kind: self.kind, ok: self.validated, admin: self.admin }, answer.pending);
+      const act = async (path, body, sure) => {
+        if (sure && !confirm(sure)) return;
+        try { await request(path, body); } catch (error) { alert(error.status === 403 ? "Réservé aux adultes validés (ou aux admins pour ce choix)." : error.message); }
+        devices(); soon();
+      };
+      box.replaceChildren(...sortDevices(answer.devices).map((d) => {
+        const row = text("div", "", "row device");
         const label = text("span", "");
-        label.append(text("strong", d.name), text("span", ` ${d.self ? "· cet appareil · " : "· "}${seenText(d.seen_s_ago)}`, "muted"));
+        label.append(text("strong", deviceTitle(d, app.config)),
+          text("span", ` · ${roleText(d)}${d.self ? " · cet appareil" : ""} · ${seenText(d.seen_s_ago)}`, "muted"));
         label.style.flex = "1";
-        const button = text("button", "Déconnecter", "button secondary");
-        button.type = "button";
-        button.onclick = async () => {
-          if (!app.adult()) return;
-          if (!confirm(d.self ? "Déconnecter cet appareil de la centrale ? Il faudra l'appairer de nouveau." : `Déconnecter « ${d.name} » ? Il faudra l'appairer de nouveau.`)) return;
+        const make = (title, onclick, kind = "secondary") => Object.assign(text("button", title, "button " + kind), { type: "button", onclick });
+        const buttons = [];
+        if (d.kind && !d.validated && !d.admin) {
+          buttons.push(make("Valider", () => act("/api/v1/devices/validate", { id: d.id, approve: true }), "primary"));
+          buttons.push(make("Refuser", () => act("/api/v1/devices/validate", { id: d.id, approve: false }, `Refuser « ${deviceTitle(d, app.config)} » ? L'appareil sera déconnecté.`)));
+        } else if (me?.admin && d.validated && !d.self) {
+          buttons.push(make(d.admin ? "Retirer admin" : "Nommer admin", () => act("/api/v1/devices/admin", { id: d.id, admin: !d.admin })));
+        }
+        buttons.push(make("Déconnecter", async () => {
+          if (!confirm(d.self ? "Déconnecter cet appareil de la centrale ? Il faudra l'appairer de nouveau." : `Déconnecter « ${deviceTitle(d, app.config)} » ? Il faudra l'appairer de nouveau.`)) return;
           try {
             await request("/api/v1/devices/revoke", { id: d.id });
             if (d.self) { forget(); status("Cet appareil est déconnecté de la centrale.", false); } else devices();
-          } catch (error) { status(error.message, false); }
-        };
-        row.append(label, button);
-        return row;
+          } catch (error) { alert(error.status === 403 ? "Tu n'as pas le droit de déconnecter cet appareil." : error.message); }
+        }));
+        const wrap = text("div", "", "device-buttons");
+        wrap.append(...buttons);
+        row.append(label);
+        const card = text("div", "", "device-card");
+        card.append(row, wrap);
+        return card;
       }));
-      box.hidden = false;
     } catch (error) {
-      box.hidden = true;
+      box.replaceChildren(text("p", error.status === 401 ? "Cet appareil n'est plus appairé avec la centrale." : error.message, "muted"));
       if (error.status === 401) { forget(); status("Cet appareil n'est plus appairé avec la centrale : touche « Connecter ».", false); }
     }
+  }
+
+  // « Qui je suis » : choisir un membre du foyer (un adulte ou un admin doit ensuite valider).
+  async function identify(member, kind) {
+    await request("/api/v1/devices/identify", { member, kind });
+    await sync();
+    devices();
+  }
+
+  // Téléphone de l'admin perdu : appui sur BOOT de la centrale, cet appareil devient admin.
+  async function recover() {
+    const previous = me;
+    let oldId = "";
+    try { oldId = (await request("/api/v1/devices")).devices.find((d) => d.self)?.id || ""; } catch { /* pas encore appairé */ }
+    status("Appuie sur le bouton BOOT de la centrale pour devenir admin…", false);
+    const result = await pair(request, { name: deviceName, admin: true });
+    key = result.token; keep("home.key", key);
+    if (oldId) { try { await request("/api/v1/devices/revoke", { id: oldId }); } catch { /* l'ancien appareil reste dans la liste */ } }
+    if (previous?.member) { try { await request("/api/v1/devices/identify", { member: previous.member, kind: previous.kind }); } catch { /* à rechoisir */ } }
+    status("Cet appareil est maintenant admin.", true);
+    await sync(); devices();
   }
 
   $("server-url").value = server;
@@ -133,10 +173,15 @@ export function initCentral(app, onChange) {
     if (!key || $("pairing-key").value.trim()) { startPairing(); return; }
     status("Connexion…", false);
     // Depuis les réglages, on ne remplace pas la saisie en cours : synchro à la fermeture.
-    request("/api/v1/sync/snapshot").then(() => { status("Connexion réussie. Ferme les réglages pour synchroniser.", true); devices(); })
+    request("/api/v1/sync/snapshot").then(() => { status("Connexion réussie. Ferme les réglages pour synchroniser.", true); devices(); sync(); })
       .catch((error) => { if (error.status === 401) { forget(); startPairing(); } else status(error.message, false); });
   });
   window.addEventListener("online", soon);
   status(server && key ? "Connexion à la maison…" : "Non configurée", false);
-  return { sync, soon, devices };
+  return {
+    sync, soon, devices, identify, recover,
+    me: () => me, requests: () => requests, paired: () => !!(server && key),
+    can: () => canAct(!!(server && key), me),
+    isAdmin: () => !!me?.admin,
+  };
 }

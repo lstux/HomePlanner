@@ -7,6 +7,10 @@
 //  - réglages : contrôle de révision ; en cas de modifications des deux côtés, la centrale gagne.
 
 import { LISTS, mergeItems, prune } from "./lists.js";
+import { isAdultMe } from "./rights.js";
+
+// Réglages et ces listes : réservés aux adultes validés (la centrale le fait respecter).
+const ADULT_LISTS = ["contacts", "places", "bins"];
 
 export const MAX_PAYLOAD = 12288; // octets, limite du firmware
 
@@ -28,6 +32,7 @@ export function stable(value) {
 export const validConfig = (c) => !!c && c.version === 1 && Array.isArray(c.members) && c.members.length > 0
   && Array.isArray(c.routines) && c.routines.length > 0 && c.routines.every((r) => Array.isArray(r.steps) && Array.isArray(r.days));
 
+const FORBIDDEN = Symbol("forbidden");
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
 const opId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -36,7 +41,9 @@ const opId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slic
 export async function syncOnce(app, request) {
   const snapshot = await request("/api/v1/sync/snapshot");
   const remote = new Map(snapshot.entities.map((e) => [`${e.type}/${e.id}`, e]));
-  const result = { configChanged: false, progressChanged: false, listsChanged: false, tooBig: [], oldFirmware: false, replacedLocalConfig: false, pending: false };
+  const result = { configChanged: false, progressChanged: false, listsChanged: false, tooBig: [], oldFirmware: false, replacedLocalConfig: false, pending: false, me: snapshot.me || null, requests: snapshot.pending || 0 };
+  // Une centrale sans rôles (ancien firmware) ne dit rien : tout est permis.
+  const canWrite = !snapshot.me || isAdultMe(snapshot.me);
   const meta = app.meta;
   if (meta.central !== snapshot.central_id) Object.assign(meta, { central: snapshot.central_id, rev: 0 });
 
@@ -47,6 +54,7 @@ export async function syncOnce(app, request) {
       action: current ? "set" : "create", expected_revision: current ? current.revision : 0, payload }] });
     const r = response.results[0];
     if (r.status === "applied" || r.status === "duplicate") return r.entity_revision;
+    if (r.status === "forbidden") return FORBIDDEN;
     result.pending = true; // conflit : nouvelle fusion au prochain cycle
     return null;
   };
@@ -57,16 +65,19 @@ export async function syncOnce(app, request) {
   if (app.canApplyConfig()) {
     const same = server && stable(server) === stable(app.config);
     if (same) Object.assign(meta, { rev: entity.revision, dirty: false });
-    else if (server && (!meta.dirty || entity.revision !== meta.rev)) {
+    else if (server && (!meta.dirty || entity.revision !== meta.rev || !canWrite)) {
       if (!validConfig(server)) throw new Error("Réglages de la centrale illisibles");
       result.replacedLocalConfig = !!meta.dirty;
       app.config = server;
       Object.assign(meta, { rev: entity.revision, dirty: false });
       result.configChanged = true;
+    } else if (!canWrite) {
+      meta.dirty = false; // pas le droit d'écrire les réglages : on attend ceux de la maison
     } else {
       const sent = stable(app.config);
       const rev = await push("config", "family", entity, JSON.stringify(app.config));
-      if (rev !== null) Object.assign(meta, { rev, dirty: stable(app.config) !== sent });
+      if (rev === FORBIDDEN) { meta.dirty = false; result.pending = true; } // droits retirés entre-temps : la maison l'emporte
+      else if (rev !== null) Object.assign(meta, { rev, dirty: stable(app.config) !== sent });
     }
   }
 
@@ -89,20 +100,20 @@ export async function syncOnce(app, request) {
   }
   app.save();
   // 3. Listes partagées, en dernier : un ancien firmware les refuse sans bloquer le reste.
-  try { await syncLists(app, remote, push, result); }
+  try { await syncLists(app, remote, push, result, canWrite); }
   catch (error) { if (error.status !== 400) throw error; result.oldFirmware = true; }
   app.save();
   return result;
 }
 
-async function syncLists(app, remote, push, result) {
+async function syncLists(app, remote, push, result, canWrite) {
   for (const name of LISTS) {
     const found = remote.get(`list/${name}`);
     const theirs = (found && !found.deleted && parse(found.payload)?.items) || {};
     const mine = app.lists[name];
     const merged = prune(mergeItems(mine, theirs));
     if (stable(merged) !== stable(mine)) { app.lists[name] = merged; result.listsChanged = true; }
-    if (stable(merged) === stable(theirs)) continue;
+    if (stable(merged) === stable(theirs) || (!canWrite && ADULT_LISTS.includes(name))) continue;
     const payload = JSON.stringify({ items: merged });
     // Une liste trop grosse ne doit pas bloquer le reste.
     if (new TextEncoder().encode(payload).length > MAX_PAYLOAD) result.tooBig.push(name);

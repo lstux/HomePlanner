@@ -15,13 +15,13 @@ export const PAIRING_ERRORS = {
 // Renvoie { token } ou lève une erreur lisible.
 // code : saisi par la personne (appareil avec écran) ; sinon on attend l'appui sur le bouton.
 // onWaiting() : appelé quand la centrale attend l'appui. cancelled() : vrai si une autre tentative a pris le relais.
-export async function pair(request, { name, code = "", onWaiting = () => {}, cancelled = () => false, wait = sleep, now = Date.now }) {
+export async function pair(request, { name, code = "", admin = false, onWaiting = () => {}, cancelled = () => false, wait = sleep, now = Date.now }) {
   const fail = (error) => { throw Object.assign(new Error(PAIRING_ERRORS[error.status] || error.message), { status: error.status }); };
   if (code) {
-    try { return { token: (await request("/api/v1/pairing/claim", { code, name })).token }; } catch (error) { fail(error); }
+    try { { const answer = await request("/api/v1/pairing/claim", { code, name }); return { token: answer.token, admin: !!answer.admin }; } } catch (error) { fail(error); }
   }
   let id;
-  try { id = (await request("/api/v1/pairing/request", { name })).request_id; } catch (error) { fail(error); }
+  try { id = (await request("/api/v1/pairing/request", admin ? { name, admin: true } : { name })).request_id; } catch (error) { fail(error); }
   onWaiting();
   const end = now() + WAIT_MS;
   while (now() < end) {
@@ -29,7 +29,7 @@ export async function pair(request, { name, code = "", onWaiting = () => {}, can
     if (cancelled()) return null;
     let answer;
     try { answer = await request("/api/v1/pairing/claim", { request_id: id, name }); } catch (error) { fail(error); }
-    if (answer.token) return { token: answer.token };
+    if (answer.token) return { token: answer.token, admin: !!answer.admin };
   }
   throw new Error(PAIRING_ERRORS[410]);
 }

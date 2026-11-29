@@ -1,6 +1,10 @@
 // Appareils appairés et fenêtre d'appairage. Portable (aucune dépendance Arduino) : testé sur ordinateur.
 //
 // Chaque appareil reçoit son propre jeton ; en retirer un coupe son accès sans toucher aux autres.
+// Chaque appareil porte aussi une identité (membre du foyer choisi sur l'appareil) et des droits :
+//  - le premier appareil appairé (ou, plus tard, un appairage par bouton « administrateur ») est admin ;
+//  - un autre appareil choisit « qui je suis » (adulte ou enfant) et reste sans droits tant qu'un adulte
+//    validé ou un admin n'a pas accepté ; seuls admin et adultes validés ont des droits d'adulte.
 // Deux façons d'obtenir un jeton : saisir le code d'appairage de la maison (appareils avec écran),
 // ou demander une fenêtre de 60 s et appuyer sur le bouton de la centrale.
 #pragma once
@@ -12,17 +16,25 @@
 
 namespace hpair {
 
-constexpr size_t MAX_DEVICES = 8, MAX_NAME = 24;
+constexpr size_t MAX_DEVICES = 8, MAX_NAME = 24, MAX_MEMBER = 32;
+constexpr uint8_t KIND_NONE = 0, KIND_CHILD = 1, KIND_ADULT = 2;
 constexpr uint32_t WINDOW_MS = 60000, LOCK_MS = 5 * 60000;
 constexpr int MAX_BAD_CODES = 5;
 
 struct Device {
   std::string id, name, token;
+  std::string member;          // identifiant du membre choisi dans l'application (vide : pas encore choisi)
+  uint8_t kind = KIND_NONE;    // adulte ou enfant, tel que déclaré par l'appareil
+  bool ok = false;             // identité validée par un adulte
+  bool admin = false;          // administrateur (toujours validé)
   uint32_t seen = 0;  // millis() de la dernière requête, valable si seenKnown
   bool seenKnown = false;
 };
 
 enum Claim { CLAIM_OK, CLAIM_WAITING, CLAIM_EXPIRED, CLAIM_REFUSED, CLAIM_LOCKED, CLAIM_FULL };
+enum Act { ACT_OK, ACT_UNKNOWN, ACT_FORBIDDEN };
+
+inline bool isAdult(const Device& d) { return d.admin || (d.ok && d.kind == KIND_ADULT); }
 
 // Génère une chaîne aléatoire de la longueur demandée.
 using Random = std::function<std::string(size_t)>;
@@ -44,28 +56,56 @@ class Registry {
     return name;
   }
 
-  // Stockage : une ligne « id<TAB>nom<TAB>jeton » par appareil.
+  // Nom d'un membre : sans tabulation ni saut de ligne, 32 octets au plus.
+  static std::string cleanMember(const std::string& raw) {
+    std::string out;
+    for (char c : raw) if (static_cast<unsigned char>(c) >= 32 && c != 127) out += c;
+    if (out.size() > MAX_MEMBER) out.resize(MAX_MEMBER);
+    return out;
+  }
+
+  // Stockage : une ligne « id<TAB>nom<TAB>jeton<TAB>membre<TAB>type<TAB>drapeaux » par appareil
+  // (drapeaux : « a » admin, « o » validé). Les anciennes lignes à trois champs sont acceptées.
   std::string dump() const {
     std::string out;
-    for (const Device& d : devices_) out += d.id + "\t" + d.name + "\t" + d.token + "\n";
+    for (const Device& d : devices_)
+      out += d.id + "\t" + d.name + "\t" + d.token + "\t" + d.member + "\t" + std::to_string(d.kind) + "\t" +
+             (d.admin ? "a" : "") + (d.ok ? "o" : "") + "\n";
     return out;
   }
   void load(const std::string& text) {
     devices_.clear();
+    bool legacy = false;
     size_t at = 0;
     while (at < text.size() && devices_.size() < MAX_DEVICES) {
       size_t end = text.find('\n', at);
       if (end == std::string::npos) end = text.size();
       const std::string line = text.substr(at, end - at);
       at = end + 1;
-      const size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1);
-      if (b == std::string::npos) continue;
+      std::vector<std::string> field;
+      for (size_t from = 0;;) {
+        const size_t tab = line.find('\t', from);
+        field.push_back(line.substr(from, tab == std::string::npos ? std::string::npos : tab - from));
+        if (tab == std::string::npos) break;
+        from = tab + 1;
+      }
+      if (field.size() < 3) continue;
       Device d;
-      d.id = line.substr(0, a);
-      d.name = cleanName(line.substr(a + 1, b - a - 1));
-      d.token = line.substr(b + 1);
+      d.id = field[0];
+      d.name = cleanName(field[1]);
+      d.token = field[2];
+      if (field.size() >= 6) {
+        d.member = cleanMember(field[3]);
+        d.kind = field[4] == "2" ? KIND_ADULT : field[4] == "1" ? KIND_CHILD : KIND_NONE;
+        d.admin = field[5].find('a') != std::string::npos;
+        d.ok = d.admin || field[5].find('o') != std::string::npos;
+      } else {
+        legacy = true;
+      }
       if (!d.id.empty() && d.token.size() >= 8) devices_.push_back(d);
     }
+    // Maison créée avant les rôles : le plus ancien appareil devient admin, les autres choisissent qui ils sont.
+    if (legacy && !hasAdmin() && !devices_.empty()) devices_[0].admin = devices_[0].ok = true;
   }
 
   const std::vector<Device>& devices() const { return devices_; }
@@ -91,9 +131,77 @@ class Registry {
     return false;
   }
 
+  bool hasAdmin() const {
+    for (const Device& d : devices_) if (d.admin) return true;
+    return false;
+  }
+  // Demandes d'identité en attente de validation.
+  size_t pending() const {
+    size_t n = 0;
+    for (const Device& d : devices_) if (d.kind != KIND_NONE && !d.ok) ++n;
+    return n;
+  }
+  Device* find(const std::string& id) {
+    for (Device& d : devices_) if (d.id == id) return &d;
+    return nullptr;
+  }
+
+  // « Qui je suis » : un admin change d'identité librement ; un autre appareil repasse en attente de validation.
+  Act identify(const std::string& id, const std::string& member, uint8_t kind) {
+    Device* d = find(id);
+    if (!d) return ACT_UNKNOWN;
+    const std::string clean = cleanMember(member);
+    if (clean.empty() || (kind != KIND_ADULT && kind != KIND_CHILD)) return ACT_FORBIDDEN;
+    d->member = clean;
+    d->kind = kind;
+    if (!d->admin) d->ok = false;
+    return ACT_OK;
+  }
+  // Un adulte validé ou un admin accepte (approve) ou refuse (l'appareil est retiré) une demande.
+  Act validate(const std::string& caller, const std::string& id, bool approve) {
+    Device* by = find(caller);
+    Device* d = find(id);
+    if (!by || !isAdult(*by)) return ACT_FORBIDDEN;
+    if (!d) return ACT_UNKNOWN;
+    if (d->admin && !by->admin) return ACT_FORBIDDEN;
+    if (!approve) { revoke(id); return ACT_OK; }
+    if (d->kind == KIND_NONE) return ACT_FORBIDDEN;
+    d->ok = true;
+    return ACT_OK;
+  }
+  // Nomme ou retire un admin (par un admin) ; il en reste toujours au moins un.
+  Act setAdmin(const std::string& caller, const std::string& id, bool on) {
+    Device* by = find(caller);
+    Device* d = find(id);
+    if (!by || !by->admin) return ACT_FORBIDDEN;
+    if (!d) return ACT_UNKNOWN;
+    if (on) {
+      if (!d->ok) return ACT_FORBIDDEN;
+      d->admin = true;
+      return ACT_OK;
+    }
+    size_t admins = 0;
+    for (const Device& x : devices_) admins += x.admin;
+    if (d->admin && admins < 2) return ACT_FORBIDDEN;
+    d->admin = false;
+    return ACT_OK;
+  }
+  // Déconnexion : soi-même toujours ; un admin tout appareil ; un adulte validé seulement ceux qui n'ont pas de droits d'adulte.
+  Act revokeBy(const std::string& caller, const std::string& id) {
+    Device* by = find(caller);
+    Device* d = find(id);
+    if (!by) return ACT_FORBIDDEN;
+    if (!d) return ACT_UNKNOWN;
+    if (caller != id && !by->admin && !(isAdult(*by) && !isAdult(*d))) return ACT_FORBIDDEN;
+    revoke(id);
+    return ACT_OK;
+  }
+
   // Fenêtre d'appairage par bouton : une seule à la fois, la dernière demande remplace la précédente.
-  void open(const std::string& request, uint32_t now) {
+  // asAdmin : récupération de l'administration (appareil perdu) ; l'appui sur le bouton prouve qu'on est devant la centrale.
+  void open(const std::string& request, uint32_t now, bool asAdmin = false) {
     request_ = request;
+    asAdmin_ = asAdmin;
     since_ = now;
     approved_ = false;
     open_ = true;
@@ -110,7 +218,7 @@ class Registry {
     if (!open_ || request.empty() || request != request_) return CLAIM_EXPIRED;
     if (!windowOpen(now)) { open_ = false; return CLAIM_EXPIRED; }
     if (!approved_) return CLAIM_WAITING;
-    return enroll(name, now, random, out);
+    return enroll(name, now, random, out, asAdmin_);
   }
   // Code d'appairage de la maison (affiché sur l'écran) : 5 essais ratés bloquent 5 minutes.
   Claim claimCode(const std::string& code, const std::string& expected, const std::string& name, uint32_t now, const Random& random, Device& out) {
@@ -125,7 +233,7 @@ class Registry {
   }
 
  private:
-  Claim enroll(const std::string& name, uint32_t now, const Random& random, Device& out) {
+  Claim enroll(const std::string& name, uint32_t now, const Random& random, Device& out, bool asAdmin = false) {
     if (devices_.size() >= MAX_DEVICES) return CLAIM_FULL;
     Device d;
     do d.id = random(6); while (idTaken(d.id));
@@ -133,6 +241,7 @@ class Registry {
     d.token = random(16);
     d.seen = now;
     d.seenKnown = true;
+    d.admin = d.ok = asAdmin || !hasAdmin();  // le premier appareil de la maison est admin
     devices_.push_back(d);
     open_ = false;
     out = d;
@@ -146,7 +255,7 @@ class Registry {
   std::vector<Device> devices_;
   std::string request_;
   uint32_t since_ = 0, lockedAt_ = 0;
-  bool open_ = false, approved_ = false, locked_ = false;
+  bool open_ = false, approved_ = false, locked_ = false, asAdmin_ = false;
   int bad_ = 0;
 };
 
