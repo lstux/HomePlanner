@@ -63,7 +63,7 @@ static std::string hp_config_json;
 
 static lv_obj_t *hp_tile, *hp_page, *hp_exit_btn, *hp_setup_btn, *hp_clock_lbl;
 static lv_obj_t *hp_head_img, *hp_step_lbl, *hp_bravo_fox, *hp_bravo_rabbit, *hp_bravo_lbl, *hp_status_lbl, *hp_left_lbl;
-static lv_obj_t *hp_gauge, *hp_gauge_lbl, *hp_gauge_fill, *hp_gauge_dot, *hp_timer_lbl, *hp_done_btn;
+static lv_obj_t *hp_gauge, *hp_gauge_lbl, *hp_gauge_fill, *hp_gauge_dot, *hp_timer_lbl, *hp_timer_fill, *hp_done_btn;
 static int hp_shown_next = -1, hp_shown_state = -1, hp_shown_target = -1;
 static time_t hp_shown_second = 0;
 static bool hp_active = false;
@@ -377,18 +377,6 @@ static void hp_set_text( lv_obj_t *label, const char *text ) {
         lv_label_set_text( label, text );
 }
 
-/* "4:32", "1h05", "+0:20" when over, "+12'" when far over: always fits next to the mascot */
-static void hp_countdown( char *text, size_t size, int seconds ) {
-    if ( seconds <= -600 )
-        snprintf( text, size, "+%d'", -seconds / 60 );
-    else if ( seconds < 0 )
-        snprintf( text, size, "+%d:%02d", -seconds / 60, -seconds % 60 );
-    else if ( seconds >= 3600 )
-        snprintf( text, size, "%dh%02d", seconds / 3600, seconds / 60 % 60 );
-    else
-        snprintf( text, size, "%d:%02d", seconds / 60, seconds % 60 );
-}
-
 /* the "now" screen, refreshed every second */
 static void hp_update_now( const hp::Routine &routine, const hp::Evaluation &e, bool clock ) {
     if ( !hp_gauge )
@@ -448,27 +436,28 @@ static void hp_update_now( const hp::Routine &routine, const hp::Evaluation &e, 
     hp_set_hidden( hp_timer_lbl, !step );
     hp_set_hidden( hp_done_btn, !step );
     if ( step ) {
-        char text[ 24 ];
-        hp_countdown( text, sizeof( text ), e.step_left );
-        hp_set_text( hp_timer_lbl, text );
-        const bool running = e.started || e.free || e.waiting;
-        hp_color_text( hp_timer_lbl, e.step_left < 0 ? lv_color_hex( 0xE8603C )
-                       : running ? lv_obj_get_style_text_color( hp_tile, LV_OBJ_PART_MAIN ) : lv_color_hex( 0x90A4AE ) );
+        /* no digits: a calm bar that slowly empties while the step runs */
+        const bool running = e.started && !e.free && !e.waiting;
+        const lv_coord_t track = lv_obj_get_width( hp_timer_lbl );
+        const int planned = routine.steps[ e.next ].minutes * 60;
+        const int percent = running && planned > 0 ? ( e.step_left <= 0 ? 0 : e.step_left * 100 / planned ) : 100;
+        lv_obj_set_size( hp_timer_fill, percent > 0 ? ( track - 6 ) * ( percent > 100 ? 100 : percent ) / 100 + 1 : 0, HP_GAUGE_H - 6 );
+        lv_obj_set_style_local_bg_color( hp_timer_fill, LV_OBJ_PART_MAIN, LV_STATE_DEFAULT,
+                                         running ? lv_color_hex( 0x43A047 ) : lv_color_hex( 0x90A4AE ) );
         const bool go = !e.started && !e.free;
         hp_set_text( lv_obj_get_child( hp_done_btn, NULL ), go ? "C'est parti" : "Fait \xE2\x9C\x93" );
         hp_color_button( hp_done_btn, go ? HP_BLUE : HP_GREEN );
     }
     hp_set_hidden( hp_bravo_lbl, !bravo );
 
-    /* time left before leaving (or before the meal...) */
-    if ( clock && !bravo && e.state != hp::STATE_EMPTY && e.left > 0 ) {
+    /* the target time, no countdown */
+    struct tm clock_now;
+    if ( clock && !bravo && e.state != hp::STATE_EMPTY && e.left > 0 && hp_now( &clock_now ) ) {
         char text[ 96 ];
         const char *aim = e.target >= 0 ? routine.steps[ e.target ].label.c_str()
                           : routine.deadline_label.empty() ? "Fin" : routine.deadline_label.c_str();
-        if ( e.left >= 60 )
-            snprintf( text, sizeof( text ), "%s dans %d h %02d\n%d/%d fait", aim, e.left / 60, e.left % 60, e.done, e.total );
-        else
-            snprintf( text, sizeof( text ), "%s dans %d min\n%d/%d fait", aim, e.left, e.done, e.total );
+        const int at = ( clock_now.tm_hour * 60 + clock_now.tm_min + e.left ) % ( 24 * 60 );
+        snprintf( text, sizeof( text ), "%s \xC3\xA0 %d h %02d\n%d/%d fait", aim, at / 60, at % 60, e.done, e.total );
         hp_set_text( hp_left_lbl, text );
     }
     else {
@@ -687,7 +676,10 @@ static void hp_build_now( void ) {
 
     hp_step_lbl = hp_line( screen, &hp_style22, HP_MARGIN, 49, hp_width() );
     hp_head_img = hp_image( screen, &hp_rabbit_content_64, HP_MARGIN, 71 );
-    hp_timer_lbl = hp_line( screen, &hp_style48, HP_MARGIN + 66, 77, full - 2 * HP_MARGIN - 66 );
+    hp_timer_lbl = hp_box( screen, full - 2 * HP_MARGIN - 66, HP_GAUGE_H, HP_GREY, HP_GAUGE_H / 2 );
+    lv_obj_set_pos( hp_timer_lbl, HP_MARGIN + 66, 96 );
+    hp_timer_fill = hp_box( hp_timer_lbl, 1, HP_GAUGE_H - 6, 0x43A047, 0 );
+    lv_obj_set_pos( hp_timer_fill, 3, 3 );
     hp_done_btn = hp_button( screen, "", &hp_style22, hp_done_event_cb );
     lv_obj_set_style_local_pad_top( hp_done_btn, LV_BTN_PART_MAIN, LV_STATE_DEFAULT, 10 );
     lv_obj_set_style_local_pad_bottom( hp_done_btn, LV_BTN_PART_MAIN, LV_STATE_DEFAULT, 10 );
@@ -705,7 +697,7 @@ static void hp_build( void ) {
     lv_page_clean( hp_page );
     hp_head_img = hp_step_lbl = hp_status_lbl = hp_url_area = hp_key_area = NULL;
     hp_member_btn = hp_routine_btn = hp_sync_btn = hp_left_lbl = NULL;
-    hp_gauge = hp_gauge_lbl = hp_gauge_fill = hp_gauge_dot = hp_timer_lbl = hp_done_btn = NULL;
+    hp_gauge = hp_gauge_lbl = hp_gauge_fill = hp_gauge_dot = hp_timer_lbl = hp_timer_fill = hp_done_btn = NULL;
     hp_bravo_fox = hp_bravo_rabbit = hp_bravo_lbl = NULL;
     memset( hp_step_btn, 0, sizeof( hp_step_btn ) );
     hp_shown_routine = -1;

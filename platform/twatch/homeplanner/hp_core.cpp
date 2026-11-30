@@ -74,7 +74,16 @@ bool parseConfig(const char* json, Config& config) {
       step.free = s["free"] | false;
       int at_hour = 0, at_minute = 0;
       if (sscanf(text(s["at"]).c_str(), "%d:%d", &at_hour, &at_minute) == 2) step.at = at_hour * 60 + at_minute;
+      step.final = (s["final"] | false) && step.at < 0 && !step.free;
       if (!step.id.empty()) routine.steps.push_back(step);
+    }
+    // « Dernière ligne droite » : heure cible moins la durée des étapes finales qui suivent.
+    int tail = 0;
+    for (size_t i = routine.steps.size(); i-- > 0;) {
+      Step& s = routine.steps[i];
+      if (!s.final) continue;
+      tail += s.minutes;
+      s.at = routine.deadline - tail > 0 ? routine.deadline - tail : 0;
     }
     if (!routine.id.empty()) parsed.routines.push_back(routine);
   }
@@ -152,6 +161,7 @@ Evaluation evaluate(const Routine& routine, const Marks& marks, int minute_of_da
   const auto begun = [&](int i) {
     if (went(i)) return true;
     if (!due(i)) return false;
+    if (steps[i].final) return true;
     for (int j = 0; j < i; ++j)
       if (mandatoryStep(j) && !done(j)) return false;
     return true;
