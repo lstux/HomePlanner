@@ -19,6 +19,7 @@ export const personOf = (config, id) => choices(config).find((p) => p.id === id)
 export const needsIdentity = (config, me) => !!me && !personOf(config, me.member);
 
 export function roleText(device) {
+  if (device.peer) return "Centrale";
   if (device.admin) return "Admin";
   if (!device.kind) return "Pas encore choisi";
   if (!device.validated) return "En attente de validation";
@@ -26,6 +27,7 @@ export function roleText(device) {
 }
 // Une ligne lisible pour la liste des appareils.
 export function deviceTitle(device, config) {
+  if (device.peer) return `🖥️ ${device.name}`;
   const person = personOf(config, device.member);
   return person ? `${person.name} · ${device.name}` : device.name;
 }

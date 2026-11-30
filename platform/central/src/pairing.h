@@ -7,6 +7,8 @@
 //    validé ou un admin n'a pas accepté ; seuls admin et adultes validés ont des droits d'adulte.
 // Deux façons d'obtenir un jeton : saisir le code d'appairage de la maison (appareils avec écran),
 // ou demander une fenêtre de 60 s et appuyer sur le bouton de la centrale.
+// Une autre centrale de la maison (satellite) demande à rejoindre : fenêtre de 5 min, acceptée par le bouton de la centrale
+// ou par un adulte validé depuis son téléphone ; elle devient un appareil « pair » qui lit les données.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -16,9 +18,9 @@
 
 namespace hpair {
 
-constexpr size_t MAX_DEVICES = 8, MAX_NAME = 24, MAX_MEMBER = 32;
+constexpr size_t MAX_DEVICES = 12, MAX_NAME = 24, MAX_MEMBER = 32;
 constexpr uint8_t KIND_NONE = 0, KIND_CHILD = 1, KIND_ADULT = 2;
-constexpr uint32_t WINDOW_MS = 60000, LOCK_MS = 5 * 60000;
+constexpr uint32_t WINDOW_MS = 60000, PEER_WINDOW_MS = 5 * 60000, LOCK_MS = 5 * 60000;
 constexpr int MAX_BAD_CODES = 5;
 
 struct Device {
@@ -27,6 +29,7 @@ struct Device {
   uint8_t kind = KIND_NONE;    // adulte ou enfant, tel que déclaré par l'appareil
   bool ok = false;             // identité validée par un adulte
   bool admin = false;          // administrateur (toujours validé)
+  bool peer = false;           // autre centrale de la maison (satellite) : lit les données, n'écrit pas
   uint32_t seen = 0;  // millis() de la dernière requête, valable si seenKnown
   bool seenKnown = false;
 };
@@ -70,7 +73,7 @@ class Registry {
     std::string out;
     for (const Device& d : devices_)
       out += d.id + "\t" + d.name + "\t" + d.token + "\t" + d.member + "\t" + std::to_string(d.kind) + "\t" +
-             (d.admin ? "a" : "") + (d.ok ? "o" : "") + "\n";
+             (d.admin ? "a" : "") + (d.ok ? "o" : "") + (d.peer ? "p" : "") + "\n";
     return out;
   }
   void load(const std::string& text) {
@@ -98,7 +101,8 @@ class Registry {
         d.member = cleanMember(field[3]);
         d.kind = field[4] == "2" ? KIND_ADULT : field[4] == "1" ? KIND_CHILD : KIND_NONE;
         d.admin = field[5].find('a') != std::string::npos;
-        d.ok = d.admin || field[5].find('o') != std::string::npos;
+        d.peer = field[5].find('p') != std::string::npos;
+        d.ok = d.admin || d.peer || field[5].find('o') != std::string::npos;
       } else {
         legacy = true;
       }
@@ -150,6 +154,7 @@ class Registry {
   Act identify(const std::string& id, const std::string& member, uint8_t kind) {
     Device* d = find(id);
     if (!d) return ACT_UNKNOWN;
+    if (d->peer) return ACT_FORBIDDEN;
     const std::string clean = cleanMember(member);
     if (clean.empty() || (kind != KIND_ADULT && kind != KIND_CHILD)) return ACT_FORBIDDEN;
     d->member = clean;
@@ -176,7 +181,7 @@ class Registry {
     if (!by || !by->admin) return ACT_FORBIDDEN;
     if (!d) return ACT_UNKNOWN;
     if (on) {
-      if (!d->ok) return ACT_FORBIDDEN;
+      if (!d->ok || d->peer) return ACT_FORBIDDEN;
       d->admin = true;
       return ACT_OK;
     }
@@ -199,14 +204,18 @@ class Registry {
 
   // Fenêtre d'appairage par bouton : une seule à la fois, la dernière demande remplace la précédente.
   // asAdmin : récupération de l'administration (appareil perdu) ; l'appui sur le bouton prouve qu'on est devant la centrale.
-  void open(const std::string& request, uint32_t now, bool asAdmin = false) {
+  // peer : une autre centrale demande à rejoindre sous le nom name (fenêtre plus longue, jamais admin).
+  void open(const std::string& request, uint32_t now, bool asAdmin = false, bool peer = false, const std::string& name = "") {
     request_ = request;
-    asAdmin_ = asAdmin;
+    asAdmin_ = asAdmin && !peer;
+    peer_ = peer;
+    peerName_ = peer ? cleanName(name) : "";
+    windowMs_ = peer ? PEER_WINDOW_MS : WINDOW_MS;
     since_ = now;
     approved_ = false;
     open_ = true;
   }
-  bool windowOpen(uint32_t now) const { return open_ && now - since_ < WINDOW_MS; }
+  bool windowOpen(uint32_t now) const { return open_ && now - since_ < windowMs_; }
   // Appui sur le bouton de la centrale : vrai si une fenêtre était ouverte (l'appui est consommé).
   bool approve(uint32_t now) {
     if (!windowOpen(now)) return false;
@@ -214,11 +223,28 @@ class Registry {
     return true;
   }
 
+  // Nom de la centrale qui attend d'être acceptée ; vide s'il n'y en a pas.
+  std::string joining(uint32_t now) const { return windowOpen(now) && peer_ && !approved_ ? peerName_ : ""; }
+  // Un adulte validé (ou l'admin) accepte la demande en cours depuis son téléphone, comme un appui sur le bouton.
+  Act approveBy(const std::string& caller, uint32_t now) {
+    const Device* by = find(caller);
+    if (!by || !isAdult(*by)) return ACT_FORBIDDEN;
+    return approve(now) ? ACT_OK : ACT_UNKNOWN;
+  }
+  // Refus de la demande en cours : la fenêtre se ferme.
+  Act refuseBy(const std::string& caller, uint32_t now) {
+    const Device* by = find(caller);
+    if (!by || !isAdult(*by)) return ACT_FORBIDDEN;
+    if (!windowOpen(now)) return ACT_UNKNOWN;
+    open_ = false;
+    return ACT_OK;
+  }
+
   Claim claimButton(const std::string& request, const std::string& name, uint32_t now, const Random& random, Device& out) {
     if (!open_ || request.empty() || request != request_) return CLAIM_EXPIRED;
     if (!windowOpen(now)) { open_ = false; return CLAIM_EXPIRED; }
     if (!approved_) return CLAIM_WAITING;
-    return enroll(name, now, random, out, asAdmin_);
+    return enroll(name, now, random, out, asAdmin_, peer_);
   }
   // Code d'appairage de la maison (affiché sur l'écran) : 5 essais ratés bloquent 5 minutes.
   Claim claimCode(const std::string& code, const std::string& expected, const std::string& name, uint32_t now, const Random& random, Device& out) {
@@ -233,7 +259,7 @@ class Registry {
   }
 
  private:
-  Claim enroll(const std::string& name, uint32_t now, const Random& random, Device& out, bool asAdmin = false) {
+  Claim enroll(const std::string& name, uint32_t now, const Random& random, Device& out, bool asAdmin = false, bool peer = false) {
     if (devices_.size() >= MAX_DEVICES) return CLAIM_FULL;
     Device d;
     do d.id = random(6); while (idTaken(d.id));
@@ -241,7 +267,9 @@ class Registry {
     d.token = random(16);
     d.seen = now;
     d.seenKnown = true;
-    d.admin = d.ok = asAdmin || !hasAdmin();  // le premier appareil de la maison est admin
+    d.peer = peer;
+    d.admin = d.ok = !peer && (asAdmin || !hasAdmin());  // le premier appareil de la maison est admin
+    if (peer) d.ok = true;
     devices_.push_back(d);
     open_ = false;
     out = d;
@@ -255,7 +283,9 @@ class Registry {
   std::vector<Device> devices_;
   std::string request_;
   uint32_t since_ = 0, lockedAt_ = 0;
-  bool open_ = false, approved_ = false, locked_ = false, asAdmin_ = false;
+  std::string peerName_;
+  uint32_t windowMs_ = WINDOW_MS;
+  bool open_ = false, approved_ = false, locked_ = false, asAdmin_ = false, peer_ = false;
   int bad_ = 0;
 };
 

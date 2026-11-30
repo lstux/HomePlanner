@@ -31,15 +31,24 @@ void hpScreenInfo(const HpStatus& s) {
     snprintf(address, sizeof(address), "%s.local", s.host);
     fit(124, address, t.muted, hp_font_small);
   }
-  line(150, s.sd ? "Carte SD : OK" : "Carte SD : absente", hp_font_small, s.sd ? t.good : t.late);
-  line(172, s.journal ? "Journal : OK" : "Journal : en panne", hp_font_small, s.journal ? t.good : t.late);
+  if (s.satellite) {
+    line(150, s.primaryOk ? "Satellite : relié" : "Satellite : attente", hp_font_small, s.primaryOk ? t.good : t.warn);
+    line(172, "Principale :", hp_font_small, t.muted);
+  } else {
+    line(150, s.sd ? "Carte SD : OK" : "Carte SD : absente", hp_font_small, s.sd ? t.good : t.late);
+    line(172, s.journal ? "Journal : OK" : "Journal : en panne", hp_font_small, s.journal ? t.good : t.late);
+  }
   if (s.ap) {
     line(214, "Rejoins ce réseau,", hp_font_small, t.muted);
     line(238, "puis ouvre", hp_font_small, t.muted);
     fit(264, "192.168.4.1", t.accent);
   } else {
-    line(214, "Code d'appairage", hp_font_small, t.muted);
-    fit(240, s.key, t.accent);
+    if (s.satellite) {
+      fit(214, s.primary, t.accent, hp_font_medium);
+    } else {
+      line(214, "Code d'appairage", hp_font_small, t.muted);
+      fit(240, s.key, t.accent);
+    }
   }
 }
 

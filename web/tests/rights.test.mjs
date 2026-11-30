@@ -23,6 +23,8 @@ test("qui je suis : choix, identité manquante, libellés", () => {
   assert.equal(needsIdentity(config, { member: "parti" }), true);   // membre retiré du foyer
   assert.equal(needsIdentity(config, { member: "m1" }), false);
   assert.equal(needsIdentity(config, null), false);                  // pas de centrale : rien à choisir
+  assert.equal(roleText({ peer: true, validated: true }), "Centrale");
+  assert.equal(deviceTitle({ peer: true, name: "Salon" }, { members: [] }), "🖥️ Salon");
   assert.equal(roleText({ admin: true }), "Admin");
   assert.equal(roleText({ kind: 0 }), "Pas encore choisi");
   assert.equal(roleText({ kind: 2, validated: false }), "En attente de validation");

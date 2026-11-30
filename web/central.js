@@ -13,7 +13,7 @@ let key = read("home.key");
 let deviceName = read("home.deviceName") || "Téléphone";
 // Identité de cet appareil (donnée par la centrale), gardée pour les moments hors ligne.
 let me = (() => { try { return JSON.parse(read("home.me")); } catch { return null; } })();
-let requests = 0;
+let requests = 0, joining = "";
 
 async function request(path, body) {
   const url = new URL(server + path);
@@ -34,9 +34,9 @@ async function request(path, body) {
 // app : voir syncOnce ; onChange(result) rafraîchit l'écran.
 export function initCentral(app, onChange) {
   let running = null, again = false, timer;
-  const setMe = (value, waiting) => {
-    const changed = JSON.stringify(value) !== JSON.stringify(me) || waiting !== requests;
-    me = value; requests = waiting || 0;
+  const setMe = (value, waiting, join = "") => {
+    const changed = JSON.stringify(value) !== JSON.stringify(me) || waiting !== requests || join !== joining;
+    me = value; requests = waiting || 0; joining = join || "";
     keep("home.me", JSON.stringify(me));
     if (changed) app.identityChanged?.();
   };
@@ -51,7 +51,7 @@ export function initCentral(app, onChange) {
     running = (async () => {
       try {
         const result = await syncOnce(app, request);
-        if (result.me) setMe(result.me, result.requests);
+        if (result.me) setMe(result.me, result.requests, result.join);
         if (result.oldFirmware) status("Courses et contacts non partagés : firmware de la centrale à mettre à jour.", false);
         else if (result.tooBig.length) status("Une liste est trop longue pour la centrale : supprime des éléments.", false);
         else status(result.pending ? "Synchronisation en cours…" : "Synchronisé avec la maison", true);
@@ -71,7 +71,7 @@ export function initCentral(app, onChange) {
   }
   function soon() { clearTimeout(timer); timer = setTimeout(sync, 800); }
 
-  function forget() { key = ""; keep("home.key", ""); me = null; keep("home.me", "null"); requests = 0; $("devices").replaceChildren(); app.identityChanged?.(); }
+  function forget() { key = ""; keep("home.key", ""); me = null; keep("home.me", "null"); requests = 0; joining = ""; $("devices").replaceChildren(); app.identityChanged?.(); }
 
   let attempt = 0;
   // Code saisi (centrale avec écran) ou appui sur le bouton de la centrale.
@@ -98,13 +98,23 @@ export function initCentral(app, onChange) {
     try {
       const answer = await request("/api/v1/devices");
       const self = answer.devices.find((d) => d.self);
-      if (self) setMe({ member: self.member, kind: self.kind, ok: self.validated, admin: self.admin }, answer.pending);
+      if (self) setMe({ member: self.member, kind: self.kind, ok: self.validated, admin: self.admin }, answer.pending, answer.join);
       const act = async (path, body, sure) => {
         if (sure && !confirm(sure)) return;
         try { await request(path, body); } catch (error) { alert(error.status === 403 ? "Réservé aux adultes validés (ou aux admins pour ce choix)." : error.message); }
         devices(); soon();
       };
-      box.replaceChildren(...sortDevices(answer.devices).map((d) => {
+      const joinCard = !answer.join ? [] : [(() => {
+        const card = text("div", "", "device-card");
+        const wrap = text("div", "", "device-buttons");
+        const answerJoin = (approve) => act("/api/v1/devices/join", { approve });
+        wrap.append(
+          Object.assign(text("button", "Valider", "button primary"), { type: "button", onclick: () => answerJoin(true) }),
+          Object.assign(text("button", "Refuser", "button secondary"), { type: "button", onclick: () => answerJoin(false) }));
+        card.append(text("p", `🖥️ La centrale « ${answer.join} » demande à rejoindre la maison. Tu peux aussi appuyer sur BOOT sur la centrale principale.`), wrap);
+        return card;
+      })()];
+      box.replaceChildren(...joinCard, ...sortDevices(answer.devices).map((d) => {
         const row = text("div", "", "row device");
         const label = text("span", "");
         label.append(text("strong", deviceTitle(d, app.config)),
@@ -115,7 +125,7 @@ export function initCentral(app, onChange) {
         if (d.kind && !d.validated && !d.admin) {
           buttons.push(make("Valider", () => act("/api/v1/devices/validate", { id: d.id, approve: true }), "primary"));
           buttons.push(make("Refuser", () => act("/api/v1/devices/validate", { id: d.id, approve: false }, `Refuser « ${deviceTitle(d, app.config)} » ? L'appareil sera déconnecté.`)));
-        } else if (me?.admin && d.validated && !d.self) {
+        } else if (me?.admin && d.validated && !d.self && !d.peer) {
           buttons.push(make(d.admin ? "Retirer admin" : "Nommer admin", () => act("/api/v1/devices/admin", { id: d.id, admin: !d.admin })));
         }
         buttons.push(make("Déconnecter", async () => {
@@ -180,7 +190,7 @@ export function initCentral(app, onChange) {
   status(server && key ? "Connexion à la maison…" : "Non configurée", false);
   return {
     sync, soon, devices, identify, recover,
-    me: () => me, requests: () => requests, paired: () => !!(server && key),
+    me: () => me, requests: () => requests, joining: () => joining, paired: () => !!(server && key),
     can: () => canAct(!!(server && key), me),
     isAdmin: () => !!me?.admin,
   };

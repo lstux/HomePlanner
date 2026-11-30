@@ -43,6 +43,13 @@ void sendError(int code, const char* message) {
   sendJson(code, doc);
 }
 
+// Texte inséré à la main dans du JSON : sans guillemet ni barre oblique inverse.
+String jsonSafe(const std::string& text) {
+  String out;
+  for (char c : text) out += (c == '"' || c == '\\') ? ' ' : c;
+  return out;
+}
+
 String centralId() {
   char id[24];
   snprintf(id, sizeof(id), "hp-%012llx",
@@ -91,16 +98,21 @@ void handleSnapshot() {
   http->send(200, "application/json; charset=utf-8", "");
   // « me » : identité et droits de l'appareil ; « pending » : demandes à valider (montrées aux adultes seulement).
   const hpair::Device& me = *caller;
-  http->sendContent(String("{\"ok\":true,\"me\":{\"member\":\"") + me.member.c_str() + "\",\"kind\":" + String(me.kind) +
+  http->sendContent(String("{\"ok\":true,\"me\":{\"member\":\"") + jsonSafe(me.member) + "\",\"kind\":" + String(me.kind) +
                     ",\"ok\":" + (me.ok ? "true" : "false") + ",\"admin\":" + (me.admin ? "true" : "false") +
                     "},\"pending\":" + String(hpair::isAdult(me) ? registry.pending() : 0) +
-                    ",\"central_id\":\"" + centralId() +
+                    ",\"join\":\"" + jsonSafe(hpair::isAdult(me) ? registry.joining(millis()) : std::string()) +
+                    "\",\"central_id\":\"" + centralId() +
                     "\",\"last_sequence\":" +
                     String(static_cast<unsigned long>(core.lastSequence())) +
                     ",\"entities\":[");
   bool first = true;
+  // « types=config,progress » : un satellite ne relit que ce qu'il affiche (réponse plus petite).
+  const String types = String(",") + http->arg("types") + ",";
+  const bool onlyTypes = http->hasArg("types");
   for (const auto& item : core.entities()) {
     const home::Entity& entity = item.second;
+    if (onlyTypes && types.indexOf(String(",") + entity.entity_type.c_str() + ",") < 0) continue;
     StaticJsonDocument<256> doc;  // strings are referenced, not copied
     doc["type"] = entity.entity_type.c_str();
     doc["id"] = entity.entity_id.c_str();
@@ -127,6 +139,10 @@ bool readString(JsonVariantConst value, size_t max, std::string& out) {
 
 void handlePush() {
   if (!ready()) return;
+  if (caller->peer) {  // une autre centrale lit les données, elle n'en écrit pas
+    sendError(403, "peer_read_only");
+    return;
+  }
   const String body = http->arg("plain");
   if (!body.length() || body.length() > kMaxBody) {
     sendError(413, "invalid_or_oversized_body");
@@ -205,15 +221,18 @@ void handlePush() {
 // sur le bouton de la centrale (écran ou non) accepte la demande.
 void handlePairingRequest() {
   const std::string request = randomText(12);
-  StaticJsonDocument<192> in;
+  StaticJsonDocument<256> in;
   const String body = http->arg("plain");
-  const bool asAdmin = body.length() && body.length() < 160 && !deserializeJson(in, body) && in["admin"] == true;
-  registry.open(request, millis(), asAdmin);
+  const bool parsed = body.length() && body.length() < 240 && !deserializeJson(in, body);
+  const bool asAdmin = parsed && in["admin"] == true;
+  // Une autre centrale de la maison demande à rejoindre : fenêtre de 5 min, acceptée par BOOT ou par un adulte.
+  const bool peer = parsed && in["peer"] == true;
+  registry.open(request, millis(), asAdmin, peer, parsed ? (in["name"] | "Centrale") : "Centrale");
   hpPairingRequested(static_cast<uint32_t>(http->client().remoteIP()));
   StaticJsonDocument<128> doc;
   doc["ok"] = true;
   doc["request_id"] = request.c_str();
-  doc["window_s"] = hpair::WINDOW_MS / 1000;
+  doc["window_s"] = (peer ? hpair::PEER_WINDOW_MS : hpair::WINDOW_MS) / 1000;
   sendJson(200, doc);
 }
 
@@ -262,9 +281,10 @@ void handlePairingClaim() {
 void handleDevices() {
   const hpair::Device* self = authorized();
   if (!self) return;
-  DynamicJsonDocument out(2560);
+  DynamicJsonDocument out(3584);
   out["ok"] = true;
   out["pending"] = hpair::isAdult(*self) ? registry.pending() : 0;
+  out["join"] = hpair::isAdult(*self) ? registry.joining(millis()) : std::string();
   JsonArray list = out.createNestedArray("devices");
   const uint32_t now = millis();
   for (const hpair::Device& d : registry.devices()) {
@@ -277,6 +297,7 @@ void handleDevices() {
     o["kind"] = d.kind;
     o["validated"] = d.ok;
     o["admin"] = d.admin;
+    o["peer"] = d.peer;
     o["self"] = mine;
     if (d.seenKnown) o["seen_s_ago"] = (now - d.seen) / 1000;
     else o["seen_s_ago"] = nullptr;
@@ -332,6 +353,15 @@ void handleAdmin() {
   StaticJsonDocument<256> in;
   if (!readBody(in)) return;
   sendAct(registry.setAdmin(self->id, in["id"] | "", in["admin"] | false));
+}
+
+// Accepter ou refuser la centrale qui demande à rejoindre : { approve }. Droits d'adulte requis.
+void handleJoin() {
+  const hpair::Device* self = authorized();
+  if (!self) return;
+  StaticJsonDocument<256> in;
+  if (!readBody(in)) return;
+  sendAct(in["approve"] == true ? registry.approveBy(self->id, millis()) : registry.refuseBy(self->id, millis()));
 }
 
 void handleRevoke() {
@@ -412,6 +442,8 @@ void hpApiRegister(WebServer& server, home::JournaledSyncCore*& journal) {
   server.on("/api/v1/devices/identify", HTTP_OPTIONS, handleOptions);
   server.on("/api/v1/devices/validate", HTTP_POST, handleValidate);
   server.on("/api/v1/devices/validate", HTTP_OPTIONS, handleOptions);
+  server.on("/api/v1/devices/join", HTTP_POST, handleJoin);
+  server.on("/api/v1/devices/join", HTTP_OPTIONS, handleOptions);
   server.on("/api/v1/devices/admin", HTTP_POST, handleAdmin);
   server.on("/api/v1/devices/admin", HTTP_OPTIONS, handleOptions);
 }

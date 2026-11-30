@@ -25,7 +25,9 @@ The core picks the layout from the screen shape (`screen.cpp` portrait, `screen_
 
 Pins and display settings come from the [vendor repository](https://github.com/Xinyuan-LilyGO/T-HMI). Touch: tap the screen for the information page, which has « Code » (show the pairing code), « Éteindre » (screen off, tap to wake) and « Retour ». A small blue dot marks where the touch was read and the serial console prints raw values; if the dot is far from the finger, adjust `TOUCH_RAW*` in `board_config.h`. If the picture is upside down, set `LCD_MADCTL` to `0x60` (and swap the touch bounds).
 
-Run **one central at a time** on the network: both answer to `homeplanner.local`.
+## Several centrals in one home
+
+The first central is the **primary**: it keeps the SD journal, the paired devices and the name `homeplanner.local`. A new central (nothing paired, journal empty) looks for a primary on the network before announcing itself. If it finds one it asks to join (`POST /pairing/request` with `{"peer":true,"name":…}`, a 5 min window) and waits: a short press on the primary's BOOT button, or an adult/admin phone (`POST /devices/join {"approve":true}`, shown in the app under Devices), accepts it. It then restarts as a **satellite**: no SD card needed, network name `home-xxxx.local`, it reads the primary's `config` and `progress` entities every 15 s (`GET /sync/snapshot?types=config,progress`, with its own token, a read-only « peer » device) and shows the same routines. Phones and the watch stay paired with the primary; a satellite does not serve the sync API. Removing the peer in the app's device list makes the satellite ask again; after 10 min without an answer it stays standalone. `peer-forget` on the serial console forgets the primary.
 
 ## Web flasher
 
