@@ -35,10 +35,10 @@ LV_FONT_DECLARE( hp_22px );
 LV_FONT_DECLARE( hp_48px );
 LV_IMG_DECLARE( hp_fox_bravo_96 );
 LV_IMG_DECLARE( hp_rabbit_bravo_96 );
-LV_IMG_DECLARE( hp_fox_content_64 );
-LV_IMG_DECLARE( hp_fox_comfort_64 );
-LV_IMG_DECLARE( hp_rabbit_content_64 );
-LV_IMG_DECLARE( hp_rabbit_think_64 );
+LV_IMG_DECLARE( hp_fox_content_96 );
+LV_IMG_DECLARE( hp_fox_comfort_96 );
+LV_IMG_DECLARE( hp_rabbit_content_96 );
+LV_IMG_DECLARE( hp_rabbit_think_96 );
 
 #define HP_CONFIG_CACHE     "/hp_family.json"
 #define HP_PROGRESS_CACHE   "/hp_day.json"
@@ -48,9 +48,16 @@ LV_IMG_DECLARE( hp_rabbit_think_64 );
 #define HP_NOW_H            186             /* the "now" screen: all that shows above the bottom icons */
 #define HP_PRESS_GUARD_MS   1500            /* a second tap must not validate the next step */
 #define HP_WAKE_SYNC_MS     60000           /* at most one synchronization per minute of wake-ups */
-#define HP_GREEN            0x2E7D32
-#define HP_BLUE             0x1565C0
-#define HP_GREY             0x37474F
+/* palette of the centrals' night theme (HP_NIGHT in platform/central), always dark on the wrist */
+#define HP_BG               0x242D52
+#define HP_TRACK            0x464F80
+#define HP_DISC             0x8090C8
+#define HP_GREEN            0x2FA45F
+#define HP_BLUE             0x3F6FD8
+#define HP_GREY             0x54629C
+#define HP_GOOD             0x70E498
+#define HP_WARN             0xFFD860
+#define HP_LATE             0xFF9474
 #define HP_VALID_TIME       1767225600      /* 2026-01-01: older means the clock was never set */
 #define HP_SYNC_DELAY_MS    3000            /* grouped ticks before sending */
 #define HP_WIFI_WAIT_MS     12000
@@ -62,7 +69,7 @@ static hp::Progress hp_progress;
 static std::string hp_config_json;
 
 static lv_obj_t *hp_tile, *hp_page, *hp_exit_btn, *hp_setup_btn, *hp_clock_lbl;
-static lv_obj_t *hp_head_img, *hp_step_lbl, *hp_bravo_fox, *hp_bravo_rabbit, *hp_bravo_lbl, *hp_status_lbl, *hp_left_lbl;
+static lv_obj_t *hp_head_img, *hp_head_disc, *hp_check_box, *hp_step_lbl, *hp_bravo_fox, *hp_bravo_rabbit, *hp_bravo_lbl, *hp_status_lbl, *hp_left_lbl;
 static lv_obj_t *hp_gauge, *hp_gauge_lbl, *hp_gauge_fill, *hp_gauge_dot, *hp_timer_lbl, *hp_timer_fill, *hp_done_btn;
 static int hp_shown_next = -1, hp_shown_state = -1, hp_shown_target = -1;
 static time_t hp_shown_second = 0;
@@ -386,14 +393,14 @@ static void hp_update_now( const hp::Routine &routine, const hp::Evaluation &e, 
     const bool gauge = clock && e.state != hp::STATE_EMPTY;
 
     /* ahead or late: the most important line */
-    lv_color_t tone = lv_color_hex( e.slack >= 300 ? 0x43A047 : e.slack > -60 ? 0xE0A100 : 0xE8603C );
+    lv_color_t tone = lv_color_hex( e.slack >= 300 ? HP_GOOD : e.slack > -60 ? HP_WARN : HP_LATE );
     std::string head = gauge ? hp::gaugeText( e.slack ) : std::string( clock ? "" : "Heure ?" );
     if ( gauge && e.state == hp::STATE_PASSED )
         head = "C'est l'heure !";
     else if ( gauge && e.losing && time( NULL ) / 3 % 2 )
         head = e.slack >= 0 ? "L'avance fond" : "Vite !";
     hp_set_text( hp_gauge_lbl, head.c_str() );
-    hp_color_text( hp_gauge_lbl, gauge ? tone : lv_color_hex( 0xE0A100 ) );
+    hp_color_text( hp_gauge_lbl, gauge ? tone : lv_color_hex( HP_WARN ) );
 
     hp_set_hidden( hp_gauge, !gauge );
     if ( gauge ) {
@@ -420,16 +427,17 @@ static void hp_update_now( const hp::Routine &routine, const hp::Evaluation &e, 
         what = "Rien \xC3\xA0 faire";
     hp_set_text( hp_step_lbl, what.c_str() );
 
-    const lv_img_dsc_t *mascot = &hp_rabbit_content_64;
+    const lv_img_dsc_t *mascot = &hp_rabbit_content_96;
     if ( e.state == hp::STATE_LATE || e.state == hp::STATE_PASSED )
-        mascot = &hp_fox_comfort_64;
+        mascot = &hp_fox_comfort_96;
     else if ( e.state == hp::STATE_TIGHT )
-        mascot = &hp_rabbit_think_64;
+        mascot = &hp_rabbit_think_96;
     else if ( e.done )
-        mascot = &hp_fox_content_64;
+        mascot = &hp_fox_content_96;
     if ( lv_img_get_src( hp_head_img ) != mascot )
         lv_img_set_src( hp_head_img, mascot );
     hp_set_hidden( hp_head_img, bravo );
+    hp_set_hidden( hp_head_disc, bravo );
     hp_set_hidden( hp_bravo_fox, !bravo );
     hp_set_hidden( hp_bravo_rabbit, !bravo );
 
@@ -443,10 +451,20 @@ static void hp_update_now( const hp::Routine &routine, const hp::Evaluation &e, 
         const int percent = running && planned > 0 ? ( e.step_left <= 0 ? 0 : e.step_left * 100 / planned ) : 100;
         lv_obj_set_size( hp_timer_fill, percent > 0 ? ( track - 6 ) * ( percent > 100 ? 100 : percent ) / 100 + 1 : 0, HP_GAUGE_H - 6 );
         lv_obj_set_style_local_bg_color( hp_timer_fill, LV_OBJ_PART_MAIN, LV_STATE_DEFAULT,
-                                         running ? lv_color_hex( 0x43A047 ) : lv_color_hex( 0x90A4AE ) );
+                                         running ? lv_color_hex( HP_GOOD ) : lv_color_hex( HP_DISC ) );
+        /* "C'est parti" to begin; once begun, a small "Fait : [ ]" box that is ticked to finish */
         const bool go = !e.started && !e.free;
-        hp_set_text( lv_obj_get_child( hp_done_btn, NULL ), go ? "C'est parti" : "Fait \xE2\x9C\x93" );
-        hp_color_button( hp_done_btn, go ? HP_BLUE : HP_GREEN );
+        lv_obj_t *label = lv_obj_get_child( hp_done_btn, NULL );
+        hp_set_text( label, go ? "C'est parti" : "Fait :" );
+        lv_label_set_align( label, go ? LV_LABEL_ALIGN_CENTER : LV_LABEL_ALIGN_LEFT );
+        lv_obj_set_width( label, go ? lv_obj_get_width( hp_done_btn ) - 12 : 64 );
+        if ( go )
+            lv_obj_align( label, hp_done_btn, LV_ALIGN_CENTER, 0, 0 );
+        else
+            lv_obj_align( label, hp_done_btn, LV_ALIGN_IN_LEFT_MID, 12, 0 );
+        lv_obj_align( hp_check_box, hp_done_btn, LV_ALIGN_IN_RIGHT_MID, -10, 0 );
+        hp_set_hidden( hp_check_box, go );
+        hp_color_button( hp_done_btn, go ? HP_BLUE : HP_GREY );
     }
     hp_set_hidden( hp_bravo_lbl, !bravo );
 
@@ -665,25 +683,34 @@ static void hp_build_now( void ) {
     lv_page_glue_obj( screen, true );
 
     hp_gauge_lbl = hp_line( screen, &hp_style22, HP_MARGIN, 1, hp_width() );
-    hp_gauge = hp_box( screen, hp_width(), HP_GAUGE_H, HP_GREY, HP_GAUGE_H / 2 );
+    hp_gauge = hp_box( screen, hp_width(), HP_GAUGE_H, HP_TRACK, HP_GAUGE_H / 2 );
     lv_obj_set_pos( hp_gauge, HP_MARGIN, 30 );
-    hp_gauge_fill = hp_box( hp_gauge, 1, HP_GAUGE_H - 6, HP_GREEN, 0 );
-    lv_obj_t *middle = hp_box( hp_gauge, 4, HP_GAUGE_H, 0xB0BEC5, 2 );
+    hp_gauge_fill = hp_box( hp_gauge, 1, HP_GAUGE_H - 6, HP_GOOD, 0 );
+    lv_obj_t *middle = hp_box( hp_gauge, 4, HP_GAUGE_H, 0xF4EEFF, 2 );
     lv_obj_set_pos( middle, hp_width() / 2 - 2, 0 );
     hp_gauge_dot = hp_box( hp_gauge, HP_GAUGE_H, HP_GAUGE_H, HP_GREEN, HP_GAUGE_H / 2 );
     lv_obj_set_style_local_border_width( hp_gauge_dot, LV_OBJ_PART_MAIN, LV_STATE_DEFAULT, 2 );
     lv_obj_set_style_local_border_color( hp_gauge_dot, LV_OBJ_PART_MAIN, LV_STATE_DEFAULT, LV_COLOR_WHITE );
 
     hp_step_lbl = hp_line( screen, &hp_style22, HP_MARGIN, 49, hp_width() );
-    hp_head_img = hp_image( screen, &hp_rabbit_content_64, HP_MARGIN, 71 );
-    hp_timer_lbl = hp_box( screen, full - 2 * HP_MARGIN - 66, HP_GAUGE_H, HP_GREY, HP_GAUGE_H / 2 );
-    lv_obj_set_pos( hp_timer_lbl, HP_MARGIN + 66, 96 );
-    hp_timer_fill = hp_box( hp_timer_lbl, 1, HP_GAUGE_H - 6, 0x43A047, 0 );
+    /* the mascot sits on a disc, like on the centrals */
+    hp_head_disc = hp_box( screen, 100, 100, HP_DISC, 50 );
+    lv_obj_set_pos( hp_head_disc, 4, 78 );
+    hp_head_img = hp_image( screen, &hp_rabbit_content_96, 6, 80 );
+    /* right of the mascot: the step bar, then "C'est parti" or the "Fait : [ ]" box to tick */
+    hp_timer_lbl = hp_box( screen, full - 2 * HP_MARGIN - 106, HP_GAUGE_H, HP_TRACK, HP_GAUGE_H / 2 );
+    lv_obj_set_pos( hp_timer_lbl, HP_MARGIN + 106, 92 );
+    hp_timer_fill = hp_box( hp_timer_lbl, 1, HP_GAUGE_H - 6, HP_GOOD, 0 );
     lv_obj_set_pos( hp_timer_fill, 3, 3 );
     hp_done_btn = hp_button( screen, "", &hp_style22, hp_done_event_cb );
-    lv_obj_set_style_local_pad_top( hp_done_btn, LV_BTN_PART_MAIN, LV_STATE_DEFAULT, 10 );
-    lv_obj_set_style_local_pad_bottom( hp_done_btn, LV_BTN_PART_MAIN, LV_STATE_DEFAULT, 10 );
-    lv_obj_set_pos( hp_done_btn, HP_MARGIN, 136 );
+    lv_btn_set_fit2( hp_done_btn, LV_FIT_NONE, LV_FIT_NONE );
+    lv_btn_set_layout( hp_done_btn, LV_LAYOUT_OFF );
+    lv_obj_set_size( hp_done_btn, full - 2 * HP_MARGIN - 106, 48 );
+    lv_obj_set_pos( hp_done_btn, HP_MARGIN + 106, 122 );
+    hp_check_box = hp_box( hp_done_btn, 30, 30, HP_BG, 8 );
+    lv_obj_set_style_local_border_width( hp_check_box, LV_OBJ_PART_MAIN, LV_STATE_DEFAULT, 3 );
+    lv_obj_set_style_local_border_color( hp_check_box, LV_OBJ_PART_MAIN, LV_STATE_DEFAULT, LV_COLOR_WHITE );
+    lv_obj_set_click( hp_check_box, false );
 
     /* everything done: the two mascots */
     hp_bravo_fox = hp_image( screen, &hp_fox_bravo_96, full / 2 - 102, 52 );
@@ -695,7 +722,7 @@ static void hp_build_now( void ) {
 static void hp_build( void ) {
     keyboard_hide();
     lv_page_clean( hp_page );
-    hp_head_img = hp_step_lbl = hp_status_lbl = hp_url_area = hp_key_area = NULL;
+    hp_head_img = hp_head_disc = hp_check_box = hp_step_lbl = hp_status_lbl = hp_url_area = hp_key_area = NULL;
     hp_member_btn = hp_routine_btn = hp_sync_btn = hp_left_lbl = NULL;
     hp_gauge = hp_gauge_lbl = hp_gauge_fill = hp_gauge_dot = hp_timer_lbl = hp_timer_fill = hp_done_btn = NULL;
     hp_bravo_fox = hp_bravo_rabbit = hp_bravo_lbl = NULL;
@@ -880,6 +907,8 @@ void hp_ui_setup( uint32_t tile_num ) {
     mainbar_add_tile_activate_cb( tile_num, hp_activate_cb );
     mainbar_add_tile_hibernate_cb( tile_num, hp_hibernate_cb );
     hp_tile = mainbar_get_tile_obj( tile_num );
+    lv_obj_set_style_local_bg_color( hp_tile, LV_OBJ_PART_MAIN, LV_STATE_DEFAULT, lv_color_hex( HP_BG ) );
+    lv_obj_set_style_local_bg_opa( hp_tile, LV_OBJ_PART_MAIN, LV_STATE_DEFAULT, LV_OPA_COVER );
 
     lv_style_init( &hp_style16 );
     lv_style_set_text_font( &hp_style16, LV_STATE_DEFAULT, &hp_16px );
