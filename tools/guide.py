@@ -19,6 +19,7 @@ sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flash
  test("u2","Utilisateurs : un deuxième téléphone","Appairer un autre téléphone : l\'écran « Qui es-tu ? » propose les adultes et les enfants. Après le choix : « En attente de validation ». Sur le téléphone admin, la bannière « Un appareil attend ta validation » → Voir → Valider. Le deuxième téléphone passe à « Adulte » ou « Enfant »."),
  test("u3","Utilisateurs : droits","Un enfant ou un adulte non validé : pas d\'onglets Foyer, Appareils, Routines ; contacts, lieux et bacs refusent la modification (« Réservé aux adultes validés »). Les courses, l\'agenda et les coches restent libres."),
  test("u4","Utilisateurs : plusieurs appareils, plusieurs admins","Un même prénom sur deux téléphones : les deux sont dans ⚙️ → Appareils. L\'admin peut « Nommer admin » un appareil validé, ou « Retirer admin » (il en reste toujours un)."),
+ test("r1","Routine : pas de compte à rebours","Ni compte à rebours ni minuteur chiffré : un message calme et une barre qui se vide. Chaussures/manteau (matin) et histoire (soir) : ⚙️ → Routines → cocher « dernière ligne droite » ; ils n'apparaissent qu'au dernier moment, avant l'heure cible."),
  test("u5","Utilisateurs : admin perdu","Sur un téléphone quelconque : ⚙️ → Moi → « Téléphone d\'admin perdu ? » : appuyer sur BOOT à la centrale. Ce téléphone devient admin."),
  test("pa1","Appairer avec le bouton","Appli : ⚙️ → Synchronisation, nom de l\'appareil, code vide, « Connecter ». La centrale affiche le code et « ou appuie sur BOOT » ; un appui court sur BOOT : l\'appli se déclare appairée sans rien saisir."),
  test("pa2","Appairer avec le code","Même chose, mais en saisissant le code affiché sur la centrale (écran d\'infos ou d\'appairage) puis « Connecter »."),
@@ -38,7 +39,7 @@ sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flash
  test("k3","Centrale : veille","Hors routine, sans y toucher ni rien cocher : l\'écran s\'éteint au bout de 15 min, même avec l\'appli ouverte. Un appui le rallume ; cocher ou ajouter un article sur un téléphone aussi."),
  test("k4","Centrale : routine","L\'écran reste allumé d\'une heure avant l\'échéance à 15 min après."),
  do("v0","Reflasher la montre",f'<a href="{O}flash/">Page d\'installation</a> (menu « Montre »), même version qu\'avant (V1, V2 ou V3), « Erase device » décochée : les réglages restent.'),
- test("v1","L\'écran « maintenant » est lisible","Sans faire défiler : avance ou retard, étape, compte à rebours en gros, mascotte, bouton ; l\'heure en bas."),
+ test("v1","L\'écran « maintenant » est lisible","Sans faire défiler : avance ou retard, étape, message calme (« Plein de temps »), mascotte, bouton ; l\'heure en bas."),
  test("v2","Le petit s\'en sert seul","« C\'est parti » puis « Fait ✓ » à chaque étape. Il comprend s\'il est en avance ou en retard. Un double appui ne valide qu\'une étape."),
  test("v3","La montre reste sur Home","Laisser l\'écran s\'éteindre, rallumer : Home est toujours là, sur l\'écran principal. Après avoir quitté Home, l\'extinction ramène au cadran comme avant."),
  test("v4","Synchro au réveil","Cocher une étape sur le téléphone, attendre plus d\'une minute, réveiller la montre : l\'étape suit après quelques secondes."),
@@ -145,7 +146,8 @@ pending=[
  "Consommation de la C6 avec l'écran en veille : comparer au 177 mA d'avant.",
  "Pas encore essayé sur le vrai matériel : T-HMI, nouveaux écrans de la C6, appairage par bouton, échange de code de la montre, reprise de la carte SD.",
  "Synchro partagée entre foyers (PocketBase) : document de conception à écrire, d'abord agenda commun et anniversaires, puis messages et photos.",
- "Plus tard : avatars, rappels et import de l'agenda, mises à jour du firmware par Wi-Fi, notifications.",
+ "Plus tard : avatars, rappels et import de l'agenda, notifications.",
+ "Mise à jour du firmware par Wi-Fi depuis le téléphone admin (OTA) : à décider après tes retours sur la 0.11.0 (retour arrière automatique ?).",
 ]
 # Sessions Claude qui ont touché au projet : y ajouter la sienne (titre, lien) si elle n'y est pas.
 sessions=[

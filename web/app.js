@@ -1,4 +1,4 @@
-import { dateKey, suggestRoutine, evaluate, formatDuration, formatClock, gauge, goKey, isDone, mark, stepTime, shiftStep } from "./routine.js";
+import { dateKey, suggestRoutine, evaluate, formatDuration, gauge, goKey, isDone, mark, stepTime, shiftStep, resolve, calmLabel } from "./routine.js";
 import { pickLine, SPARE_IDEAS } from "./mascots.js";
 import { loadConfig, saveConfig, loadProgress, saveProgress, loadMeta, saveMeta } from "./store.js";
 import { defaultConfig } from "./data.js";
@@ -52,8 +52,7 @@ function renderTiming(r, info) {
   $("clock").dataset.kind = kind;
   $("status-label").textContent = label;
   $("deadline-label").textContent = `${info.target.label} à ${hour(info.target.time)}`;
-  $("countdown").textContent = info.left > 0 ? formatDuration(Math.ceil(info.left)) : "—";
-  $("estimate").textContent = info.remaining > 0 ? `Environ ${formatDuration(Math.ceil(info.remaining))} d'étapes à faire` : "Plus rien d'obligatoire";
+  $("countdown").textContent = calmLabel(info);
 
   const g = gauge(info.slack);
   $("gauge").hidden = info.state === "empty";
@@ -71,7 +70,6 @@ function renderTiming(r, info) {
   const running = started && !free;
   $("timer").dataset.over = String(running && left < 0);
   $("timer-title").textContent = `${step.icon} ${step.label}`;
-  $("timer-value").textContent = free || waiting || running ? formatClock(left) : formatClock(step.minutes);
   $("timer-bar").style.width = `${running && step.minutes ? Math.max(0, (100 * left) / step.minutes) : 100}%`;
   $("timer-go").hidden = free || started;
   $("timer-go").textContent = waiting ? "▶ On commence maintenant" : "▶ C'est parti";
@@ -83,7 +81,7 @@ function renderTiming(r, info) {
 }
 // Heure fixe du jour (le repas) : les parents peuvent la décaler.
 function renderAnchor(r, done) {
-  const s = r.steps.find((x) => x.at && !isDone(done, x.id));
+  const s = resolve(r).steps.find((x) => x.at && !isDone(done, x.id));
   $("anchor").hidden = !s;
   if (!s) return;
   $("anchor-label").textContent = `${s.icon} ${s.label} : ${hour(stepTime(s, done))}`;
@@ -154,7 +152,7 @@ function render() {
   $("spare").hidden = !spare;
   if (spare) $("spare").textContent = `Tu as environ ${formatDuration(info.slack)} de marge : tu pourrais ${SPARE_IDEAS[now.getDate() % SPARE_IDEAS.length]}`;
 
-  $("steps").replaceChildren(...r.steps.map((s) => {
+  $("steps").replaceChildren(...resolve(r).steps.map((s) => {
     const checked = isDone(done, s.id);
     const button = el("button", { type: "button", className: "step" + (checked ? " done" : "") + (info.next?.id === s.id ? " next" : "") },
       el("span", { className: "step-icon", textContent: s.icon }),
@@ -289,6 +287,7 @@ function renderSettings() {
           : input("number", s.minutes, (v) => (s.minutes = Math.min(180, Math.max(0, Math.round(Number(v) || 0)))), { min: 0, max: 180, className: "minutes", ariaLabel: "Durée en minutes" }),
         s.free ? null : el("span", { textContent: "min" })),
       el("div", { className: "row" },
+        s.free || s.at !== undefined ? null : el("label", { className: "inline" }, Object.assign(el("input", { type: "checkbox", checked: !!s.final }), { onchange: (e) => (s.final = e.target.checked) }), "dernière ligne droite"),
         s.free || s.at !== undefined ? null : el("label", { className: "inline" }, Object.assign(el("input", { type: "checkbox", checked: s.optional }), { onchange: (e) => (s.optional = e.target.checked) }), "facultatif"),
         small("↑", () => move(i, i - 1), "Monter"),
         small("↓", () => move(i, i + 1), "Descendre"),

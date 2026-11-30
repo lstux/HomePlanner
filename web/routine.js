@@ -55,19 +55,44 @@ export function shiftStep(step, done, minutes, now) {
   done[key] = mark(latest, true, now.getTime());
 }
 
+// « Dernière ligne droite » : une étape finale n'a pas d'heure fixe, mais son heure se déduit de
+// l'heure cible moins la durée des étapes finales qui la suivent (chaussures, manteau…).
+export function resolve(routine) {
+  let tail = 0;
+  const times = new Map();
+  for (const s of [...routine.steps].reverse()) {
+    if (!s.final || s.free || s.at) continue;
+    tail += s.minutes;
+    const [h, m] = routine.deadline.split(":").map(Number);
+    const t = Math.max(0, h * 60 + m - tail);
+    times.set(s.id, `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`);
+  }
+  if (!times.size) return routine;
+  return { ...routine, steps: routine.steps.map((s) => (times.has(s.id) ? { ...s, at: times.get(s.id) } : s)) };
+}
+
+// Message calme à la place d'un compte à rebours chiffré.
+export function calmLabel(info) {
+  if (info.state === "done") return "Bravo !";
+  if (info.state === "passed") return "C'est l'heure";
+  if (info.state === "late" || info.state === "tight") return "Bientôt l'heure";
+  return info.state === "ontime" ? "On a le temps" : "Plein de temps";
+}
+
 // state : empty | done | passed | late | tight | ontime | early
 // La marge (slack, en minutes, négative = retard) vise le prochain repère : une étape à heure
 // fixe (le repas) puis l'heure de fin. Elle reste stable tant que l'étape en cours tient dans sa
 // durée, fond si elle déborde, et remonte quand on finit plus tôt. Une étape « temps libre » n'a
 // pas de durée : elle dure ce qui reste avant le repère.
-export function evaluate(routine, done, now) {
+export function evaluate(source, done, now) {
+  const routine = resolve(source);
   const steps = routine.steps;
   const required = (s) => !s.optional && !s.free;
   const pending = steps.filter((s) => !isDone(done, s.id));
   const went = (s) => (done[goKey(s.id)] > 1e12 ? done[goKey(s.id)] : 0);
   const due = (s) => minutesUntil(stepTime(s, done), now) <= 0;
   // Une étape à heure fixe a commencé si on l'a lancée, ou si c'est l'heure et que tout est fait avant.
-  const begun = (s) => !!went(s) || (due(s) && !steps.slice(0, steps.indexOf(s)).some((x) => required(x) && !isDone(done, x.id)));
+  const begun = (s) => !!went(s) || (due(s) && (s.final || !steps.slice(0, steps.indexOf(s)).some((x) => required(x) && !isDone(done, x.id))));
   const anchor = pending.find((s) => s.at && !begun(s)) || null;
   const segment = anchor ? pending.filter((s) => steps.indexOf(s) < steps.indexOf(anchor)) : pending;
   const target = anchor ? { label: anchor.label, time: stepTime(anchor, done), step: anchor }
