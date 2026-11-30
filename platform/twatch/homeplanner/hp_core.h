@@ -16,6 +16,7 @@ struct Step {
   bool optional = false;
   bool free = false;  // free time: lasts what is left before the next fixed time
   int at = -1;        // fixed time (minutes after midnight), -1 when none
+  bool final = false; // last stretch: its time is deduced from the deadline (see parseConfig)
 };
 
 struct Routine {

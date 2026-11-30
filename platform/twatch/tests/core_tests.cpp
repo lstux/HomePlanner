@@ -182,6 +182,24 @@ void testSync() {
   assert(hp::synchronize(central, "m1", watch, 6).status == hp::SYNC_UNREACHABLE);
 }
 
+void testFinalStretch() {
+  const char* json = R"({"version":1,"members":[{"id":"m1","name":"A"}],"routines":[{"id":"s","period":"morning",
+    "deadline":"08:10","deadlineLabel":"Départ","steps":[{"id":"dej","minutes":15},{"id":"libre","minutes":0,"free":true},
+    {"id":"manteau","label":"Manteau","minutes":2,"final":true},{"id":"chaussures","label":"Chaussures","minutes":3,"final":true}]}]})";
+  hp::Config config;
+  assert(hp::parseConfig(json, config));
+  const hp::Routine& r = config.routines[0];
+  assert(r.steps[2].at == 8 * 60 + 5 && r.steps[3].at == 8 * 60 + 7 && r.steps[0].at == -1);
+  const int64_t base = 1795000020000LL;  // a full minute, taken as 07:30
+  const auto ms = [&](int h, int m) { return base + static_cast<int64_t>((h - 7) * 60 + m - 30) * 60000; };
+  hp::Marks m;
+  m["dej"] = ms(7, 30);
+  hp::Evaluation e = hp::evaluate(r, m, 7 * 60 + 40, ms(7, 40));
+  assert(e.next == 1 && e.free && e.target == 2);  // free time first, the coat waits for its time
+  e = hp::evaluate(r, m, 8 * 60 + 6, ms(8, 6));
+  assert(e.next == 2 && !e.waiting);  // coat time, even though free time is still pending
+}
+
 }  // namespace
 
 int main() {
@@ -189,6 +207,7 @@ int main() {
   testMarks();
   testTimer();
   testEvening();
+  testFinalStretch();
   testSync();
   puts("watch core: all tests passed");
   return 0;

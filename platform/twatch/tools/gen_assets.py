@@ -184,6 +184,6 @@ if __name__ == "__main__":
         write_font(size, ranges)
     write_image("hp_icon_64px", icon(64))
     for who, mood in (("fox", "content"), ("fox", "comfort"), ("rabbit", "content"), ("rabbit", "think")):
-        write_image("hp_%s_%s_64" % (who, mood), mascot(who, mood, 64))
+        write_image("hp_%s_%s_96" % (who, mood), mascot(who, mood, 96))
     for who in ("fox", "rabbit"):
         write_image("hp_%s_bravo_96" % who, mascot(who, "bravo", 96))
