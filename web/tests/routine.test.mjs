@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { suggestRoutine, evaluate, formatDuration, formatClock, gauge, goKey, mark, dateKey, stepTime, shiftStep } from "../routine.js";
+import { suggestRoutine, evaluate, formatDuration, formatClock, gauge, goKey, mark, dateKey, stepTime, shiftStep, resolve, calmLabel } from "../routine.js";
 import { defaultConfig } from "../data.js";
 import { pickLine } from "../mascots.js";
 
@@ -139,4 +139,35 @@ test("soir : repas en retard sur les étapes, ou décalé à cause des pâtes", 
   e = evaluate(dinner, done, evening(19, 22));
   assert.equal(e.timer.started, true);
   assert.equal(e.target.time, "20:30");
+});
+
+const morning = { deadline: "08:10", deadlineLabel: "Départ", steps: [
+  { id: "dej", minutes: 15 }, { id: "libre", minutes: 0, free: true },
+  { id: "manteau", label: "manteau", minutes: 2, final: true }, { id: "chaussures", minutes: 3, final: true },
+] };
+const at8 = (h, m) => new Date(2026, 10, 23, h, m);
+
+test("dernière ligne droite : l'heure se déduit de l'heure cible", () => {
+  const r = resolve(morning);
+  assert.equal(r.steps[2].at, "08:05");
+  assert.equal(r.steps[3].at, "08:07");
+  assert.equal(morning.steps[2].at, undefined);
+  assert.equal(resolve({ ...morning, steps: [{ id: "a", minutes: 5 }] }).steps[0].at, undefined);
+});
+
+test("chaussures et manteau attendent la fin, le quartier libre comble", () => {
+  const done = { dej: mark(0, true, at8(7, 30).getTime()) };
+  const early = evaluate(morning, done, at8(7, 40));
+  assert.equal(early.next.id, "libre");
+  assert.equal(early.target.label, "manteau");
+  assert.equal(early.target.time, "08:05");
+  const soon = evaluate(morning, done, at8(8, 6));
+  assert.equal(soon.next.id, "manteau");
+  assert.equal(soon.timer.waiting, false);
+});
+
+test("message calme sans chiffres", () => {
+  assert.equal(calmLabel({ state: "early" }), "Plein de temps");
+  assert.equal(calmLabel({ state: "tight" }), "Bientôt l'heure");
+  assert.equal(calmLabel({ state: "done" }), "Bravo !");
 });

@@ -43,7 +43,6 @@ select, input[type=text], input[type=number], input[type=date], input[type=time]
 .timer { margin-top: 12px; background: #fff; border: 2px solid #f28c28; border-radius: 20px; padding: 12px 18px; }
 .timer-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
 .timer-head strong { font-size: 18px; }
-#timer-value { font-size: 40px; font-weight: 900; font-variant-numeric: tabular-nums; }
 #timer-bar { height: 100%; background: #3d8b5a; border-radius: 99px; transition: width 1s linear; }
 .timer[data-over=true] { background: #fadccd; border-color: #d9532c; }
 .timer small { display: block; margin-top: 8px; color: #5f726a; font-size: 13px; }
