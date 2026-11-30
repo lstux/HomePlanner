@@ -5,6 +5,8 @@
 
 struct HpStatus {
   bool sd = false, journal = false, ap = false;
+  bool satellite = false, primaryOk = false;  // satellite : lit les données d'une autre centrale (primary : son adresse)
+  const char* primary = "";
   const char* ip = "";
   const char* wifi = "";
   const char* host = "";

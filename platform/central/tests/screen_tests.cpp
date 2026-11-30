@@ -222,6 +222,10 @@ int main(int argc, char** argv) {
   hpScreenInfo(s); save("configuration");
   hpScreenPairing("ABCD2345"); save("appairage");
   hpScreenMessage("Wi-Fi", "Connexion..."); save("demarrage");
+  hpScreenMessage("Je rejoins la maison", "Accepte sur la centrale (BOOT)"); save("rejoindre");
+  s.ap = false; s.satellite = true; s.primaryOk = true; s.host = "home-1a2b"; s.primary = "192.168.1.20";
+  hpScreenInfo(s); save("satellite");
+  s.satellite = false; s.host = "homeplanner"; s.ap = true;
   hpSetNight(true);
   hpScreenIdle(21 * 60 + 5, 27, 11); save("nuit-veille");
   hpScreenPairing("ABCD2345"); save("nuit-appairage");

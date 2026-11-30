@@ -1,3 +1,3 @@
 #pragma once
 // Version du firmware, la même pour toutes les cartes (lue aussi par tools/build_site.sh).
-#define HP_FIRMWARE "0.11.0-prototype"
+#define HP_FIRMWARE "0.12.0-prototype"

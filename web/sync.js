@@ -41,7 +41,7 @@ const opId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slic
 export async function syncOnce(app, request) {
   const snapshot = await request("/api/v1/sync/snapshot");
   const remote = new Map(snapshot.entities.map((e) => [`${e.type}/${e.id}`, e]));
-  const result = { configChanged: false, progressChanged: false, listsChanged: false, tooBig: [], oldFirmware: false, replacedLocalConfig: false, pending: false, me: snapshot.me || null, requests: snapshot.pending || 0 };
+  const result = { configChanged: false, progressChanged: false, listsChanged: false, tooBig: [], oldFirmware: false, replacedLocalConfig: false, pending: false, me: snapshot.me || null, requests: snapshot.pending || 0, join: snapshot.join || "" };
   // Une centrale sans rôles (ancien firmware) ne dit rien : tout est permis.
   const canWrite = !snapshot.me || isAdultMe(snapshot.me);
   const meta = app.meta;

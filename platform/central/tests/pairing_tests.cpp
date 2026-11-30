@@ -125,6 +125,35 @@ int main() {
   assert(lost.approve(5001) && lost.claimButton("rec", "Tel", 5002, makeRandom, rescuer) == CLAIM_OK && rescuer.admin);
   lost.open("norm", 6000);
   assert(lost.approve(6001) && lost.claimButton("norm", "Tel2", 6002, makeRandom, rescuer) == CLAIM_OK && !rescuer.admin);
+  // Autre centrale de la maison (satellite)
+  Registry hq;
+  Device boss2, sat;
+  assert(hq.claimCode("K", "K", "Tel admin", 0, makeRandom, boss2) == CLAIM_OK && boss2.admin);
+  hq.open("sat1", 10000, true, true, "  Salon \n");  // « admin » ignoré pour une centrale
+  assert(hq.windowOpen(10000 + WINDOW_MS) && !hq.windowOpen(10000 + PEER_WINDOW_MS));  // 5 min au lieu de 60 s
+  assert(hq.joining(10001) == "Salon" && hq.joining(10000 + PEER_WINDOW_MS).empty());
+  assert(hq.claimButton("sat1", "Salon", 10002, makeRandom, sat) == CLAIM_WAITING);
+  assert(hq.approveBy("inconnu", 10003) == ACT_FORBIDDEN);
+  assert(hq.approveBy(boss2.id, 10003) == ACT_OK && hq.joining(10004).empty());
+  assert(hq.claimButton("sat1", "Salon", 10004, makeRandom, sat) == CLAIM_OK);
+  assert(sat.peer && sat.ok && !sat.admin && !isAdult(sat) && hq.pending() == 0);
+  assert(hq.authorize(sat.token, 10005)->peer);
+  // une centrale n'a ni identité ni droits d'admin ; l'admin peut la déconnecter
+  assert(hq.identify(sat.id, "m1", KIND_ADULT) == ACT_FORBIDDEN && hq.setAdmin(boss2.id, sat.id, true) == ACT_FORBIDDEN);
+  assert(hq.validate(sat.id, boss2.id, true) == ACT_FORBIDDEN);
+  // l'état survit à l'enregistrement
+  Registry again2;
+  again2.load(hq.dump());
+  assert(again2.devices().size() == 2 && again2.devices()[1].peer && again2.devices()[1].ok && !again2.devices()[1].admin);
+  assert(again2.devices()[0].admin && !again2.devices()[0].peer);
+  // sans admin, une centrale ne devient pas admin ; un refus ferme la fenêtre ; un appui sur le bouton vaut accord
+  Registry alone;
+  alone.open("s", 0, false, true, "Cuisine");
+  assert(alone.approve(1) && alone.claimButton("s", "Cuisine", 2, makeRandom, sat) == CLAIM_OK && !sat.admin && !alone.hasAdmin());
+  hq.open("s2", 20000, false, true, "Chambre");
+  assert(hq.refuseBy(boss2.id, 20001) == ACT_OK && !hq.windowOpen(20002) && hq.refuseBy(boss2.id, 20003) == ACT_UNKNOWN);
+  assert(hq.refuseBy(sat.id, 20003) == ACT_FORBIDDEN);
+  assert(hq.revokeBy(boss2.id, hq.devices()[1].id) == ACT_OK && hq.devices().size() == 1);
   puts("pairing tests OK");
   return 0;
 }

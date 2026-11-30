@@ -93,9 +93,10 @@ function renderAnchor(r, done) {
 }
 // Demandes d'identité à valider : prévenir les adultes sur l'accueil et la routine.
 function renderRequests() {
-  const waiting = central.requests();
-  $("request-notice").hidden = !(waiting > 0 && central.can() && (view === "home" || view === "dashboard"));
-  $("request-notice-text").textContent = waiting > 1 ? `${waiting} appareils attendent ta validation.` : "Un appareil attend ta validation.";
+  const joining = central.joining(), waiting = central.requests();
+  $("request-notice").hidden = !((waiting > 0 || joining) && central.can() && (view === "home" || view === "dashboard"));
+  $("request-notice-text").textContent = joining ? `La centrale « ${joining} » demande à rejoindre la maison.`
+    : waiting > 1 ? `${waiting} appareils attendent ta validation.` : "Un appareil attend ta validation.";
 }
 let shownState = "";
 function tickTiming() {

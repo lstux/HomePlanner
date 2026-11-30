@@ -18,6 +18,7 @@
 #include <sys/time.h>
 #include <time.h>
 #include "api.h"
+#include "peer.h"
 #include "sd_journal_store.h"
 #include "home/journal_rotation.h"
 #include <esp_system.h>
@@ -31,30 +32,34 @@ WebServer server(80); DNSServer dns; Preferences prefs;
 home::RotatingJournal* rotation=nullptr; home::JournaledSyncCore* journal=nullptr;
 bool sdOk=false,journalOk=false,apMode=false,httpStarted=false,otaWriting=false,otaComplete=false;
 hpui::ScreenState screen; String shown;
-String otaToken; uint32_t bootButtonAt=0; bool bootWasDown=false;
+String otaToken,hpHost; uint32_t bootButtonAt=0; bool bootWasDown=false;
 // Compaction du journal quand il devient gros ; depuis loop(), donc jamais pendant une requête.
 void maintainJournal(){if(!rotation||!rotation->compactionDue())return;uint32_t start=millis();if(rotation->compact())Serial.printf("[JOURNAL] compacted to gen %lu, %llu bytes in %lu ms\n",(unsigned long)rotation->generation(),(unsigned long long)journal->bytes(),(unsigned long)(millis()-start));else Serial.printf("[JOURNAL] compaction failed: %s\n",rotation->error().c_str());journalOk=journal->healthy();}
 // Routines en cours et ville de la météo, relues quand les données changent ou toutes les 5 s.
 std::vector<hpui::RoutineView> views; bool hasPlace=false; double placeLat=0,placeLon=0;
 void refreshLife(){
   static uint64_t sequence=UINT64_MAX; static uint32_t last=0; static hp::Config family; static std::string familyJson;
-  if(!journal)return;
-  const uint64_t current=journal->core().lastSequence();
+  const bool sat=hpIsSatellite();
+  if(!sat&&!journal)return;
+  const uint64_t current=sat?hpMirror().sequence:journal->core().lastSequence();
   const bool changed=current!=sequence;
   // Une donnée reçue (case cochée, ajout...) rallume l'écran ; la synchro sans changement n'écrit rien.
   if(changed&&sequence!=UINT64_MAX)screen.activity(millis());
   if(!changed&&millis()-last<5000)return;
   sequence=current;last=millis();
   std::map<std::string,std::string> progress;
-  for(const auto& item:journal->core().entities()){
+  const auto takeFamily=[&](const std::string& json){
+    if(familyJson==json)return;
+    familyJson=json;
+    if(!hp::parseConfig(familyJson.c_str(),family))family=hp::Config();
+    hasPlace=hpui::weatherPlace(familyJson.c_str(),placeLat,placeLon);
+  };
+  if(sat){progress=hpMirror().progress;if(changed&&hpMirror().known)takeFamily(hpMirror().family);}
+  else for(const auto& item:journal->core().entities()){
     const home::Entity& e=item.second;
     if(e.deleted)continue;
     if(e.entity_type=="progress")progress[e.entity_id.c_str()]=e.payload.c_str();
-    else if(changed&&e.entity_type=="config"&&e.entity_id=="family"&&familyJson!=e.payload.c_str()){
-      familyJson=e.payload.c_str();
-      if(!hp::parseConfig(familyJson.c_str(),family))family=hp::Config();
-      hasPlace=hpui::weatherPlace(familyJson.c_str(),placeLat,placeLon);
-    }
+    else if(changed&&e.entity_type=="config"&&e.entity_id=="family")takeFamily(e.payload.c_str());
   }
   views.clear();
   struct timeval tv;gettimeofday(&tv,nullptr);
@@ -63,7 +68,7 @@ void refreshLife(){
   hpui::Moment now;now.date=date;now.weekday=t.tm_wday;now.minute=t.tm_hour*60+t.tm_min;now.ms=static_cast<int64_t>(tv.tv_sec)*1000+tv.tv_usec/1000;
   views=hpui::routineViews(family,progress,now);
 }
-hpui::Mode screenMode(){return screen.mode(apMode||!sdOk||!journalOk,millis(),!views.empty());}
+hpui::Mode screenMode(){return screen.mode(apMode||(!hpIsSatellite()&&(!sdOk||!journalOk)),millis(),!views.empty());}
 // Redessine seulement quand le contenu change.
 void drawScreen(){
   const hpui::Mode mode=screenMode();
@@ -71,6 +76,7 @@ void drawScreen(){
   struct tm t={};const time_t now=time(nullptr);const bool timeKnown=now>1700000000;if(timeKnown)localtime_r(&now,&t);
   const int minute=timeKnown?t.tm_hour*60+t.tm_min:-1;
   const bool night=hpIsNight(minute);hpSetNight(night);
+  // Cette centrale demande à rejoindre la principale : message d'attente à la place du reste.
   String next(static_cast<int>(mode));
   size_t index=0;hpui::Page page=hpui::PAGE_CLOCK;
   if(mode==hpui::IDLE&&timeKnown){
@@ -84,8 +90,15 @@ void drawScreen(){
     if(page==hpui::PAGE_WEATHER){const hpui::Forecast& f=hpWeather();next+=String("/")+static_cast<int>(f.sky)+"/"+f.tmin+"/"+f.tmax;}
   }
   else if(mode==hpui::PAIRING)next+=hpKey();
-  else if(mode!=hpui::OFF)next+=ip+ssid+hpKey()+(sdOk?"s":"")+(journalOk?"j":"")+(apMode?"a":"");
+  else if(mode!=hpui::OFF)next+=ip+ssid+hpKey()+(sdOk?"s":"")+(journalOk?"j":"")+(apMode?"a":"")+(hpIsSatellite()?(hpMirror().reachable?"S":"s"):"");
   next+=night?"/n":"/d";
+  if(hpPeerState()==PEER_WAITING&&mode!=hpui::OFF){
+    const String waiting=String("w")+(night?"n":"d");
+    if(waiting==shown)return;
+    shown=waiting;lcdBacklight(hpTheme().backlight);
+    hpScreenMessage("Je rejoins la maison","Accepte sur la centrale (BOOT)");
+    return;
+  }
   if(next==shown)return;
   const bool wasOff=shown.startsWith("0")||!shown.length();
   shown=next;
@@ -94,14 +107,14 @@ void drawScreen(){
   else if(mode==hpui::IDLE&&page==hpui::PAGE_WEATHER)hpScreenWeather(minute,hpWeather());
   else if(mode==hpui::IDLE)hpScreenIdle(minute,t.tm_mday,t.tm_mon+1);
   else if(mode==hpui::PAIRING)hpScreenPairing(hpKey().c_str());
-  else{HpStatus s;s.sd=sdOk;s.journal=journalOk;s.ap=apMode;s.ip=ip.c_str();s.wifi=ssid.c_str();s.host=hpConfig.hostname.c_str();s.key=hpKey().c_str();hpScreenInfo(s);}
+  else{HpStatus s;s.sd=sdOk;s.journal=journalOk;s.ap=apMode;s.ip=ip.c_str();s.wifi=ssid.c_str();s.host=hpHost.c_str();s.key=hpKey().c_str();s.satellite=hpIsSatellite();s.primary=hpPrimaryAddress().c_str();s.primaryOk=hpMirror().reachable;hpScreenInfo(s);}
   const int light=hpTheme().backlight;static int lit=-1;
   if(wasOff||light!=lit)lcdBacklight(light);
   lit=light;
 }
 void sendJson(int code,JsonDocument& doc){String body;serializeJson(doc,body);hpCors(server);server.send(code,"application/json; charset=utf-8",body);}
 void sendError(int code,const char* msg){StaticJsonDocument<192>d;d["ok"]=false;d["error"]=msg;sendJson(code,d);}
-void handleHealth(){StaticJsonDocument<896>d;d["ok"]=true;d["product"]="Home";d["firmware"]=HP_FIRMWARE;d["board"]=HP_BOARD_ID;d["reset_reason"]=(int)esp_reset_reason();d["devices"]=hpDeviceCount();d["protocol_version"]=1;d["schema_version"]=1;d["storage"]="sd-journal";d["sd_mounted"]=sdOk;d["journal_healthy"]=journalOk&&journal&&journal->healthy();d["wifi_connected"]=!apMode&&WiFi.status()==WL_CONNECTED;d["ap_mode"]=apMode;d["ip"]=(apMode?WiFi.softAPIP():WiFi.localIP()).toString();d["last_sequence"]=journal?journal->core().lastSequence():0;d["journal_bytes"]=journal?journal->bytes():0;d["journal_generation"]=rotation?rotation->generation():0;sendJson(200,d);}
+void handleHealth(){StaticJsonDocument<896>d;d["ok"]=true;d["product"]="Home";d["firmware"]=HP_FIRMWARE;d["board"]=HP_BOARD_ID;d["reset_reason"]=(int)esp_reset_reason();d["devices"]=hpDeviceCount();d["role"]=hpIsSatellite()?"satellite":"primary";if(hpIsSatellite()){d["primary"]=hpPrimaryAddress();d["primary_reachable"]=hpMirror().reachable;}d["protocol_version"]=1;d["schema_version"]=1;d["storage"]="sd-journal";d["sd_mounted"]=sdOk;d["journal_healthy"]=journalOk&&journal&&journal->healthy();d["wifi_connected"]=!apMode&&WiFi.status()==WL_CONNECTED;d["ap_mode"]=apMode;d["ip"]=(apMode?WiFi.softAPIP():WiFi.localIP()).toString();d["last_sequence"]=journal?journal->core().lastSequence():0;d["journal_bytes"]=journal?journal->bytes():0;d["journal_generation"]=rotation?rotation->generation():0;sendJson(200,d);}
 void handleOptions(){hpCors(server);server.send(204,"text/plain","");}
 String portalPage(){return String(F("<!doctype html><html lang='fr'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>HomePlanner Wi-Fi</title><style>body{font:16px system-ui;max-width:520px;margin:32px auto;padding:0 18px;background:#101827;color:#f4f6fb}input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0;border-radius:8px;border:1px solid #526078}button{background:#49b6d2;color:#08121d;font-weight:700}</style><h1>HomePlanner</h1><p>Configuration du Wi-Fi</p><form method='post' action='/wifi'><label>Réseau Wi-Fi (SSID)</label><input name='ssid' maxlength='32' required><label>Mot de passe</label><input name='password' type='password' maxlength='63'><button>Enregistrer et redémarrer</button></form><p>Adresse du portail : 192.168.4.1</p></html>"));}
 bool setupOnly(){if(apMode)return true;server.send(403,"text/plain; charset=utf-8","Configuration possible uniquement depuis le point d'acces de la centrale (bouton BOOT 5 s).");return false;}
@@ -111,9 +124,9 @@ void handleForget(){if(!setupOnly())return;hpConfigClear();server.send(200,"text
 bool otaAuthorized(){return !otaToken.isEmpty()&&server.header("X-HomePlanner-OTA")==otaToken;}
 void handleOtaUpload(){if(!otaAuthorized())return;HTTPUpload&u=server.upload();if(u.status==UPLOAD_FILE_START){otaComplete=false;otaWriting=Update.begin(UPDATE_SIZE_UNKNOWN);if(!otaWriting)Update.printError(Serial);}else if(u.status==UPLOAD_FILE_WRITE){if(otaWriting&&Update.write(u.buf,u.currentSize)!=u.currentSize){Update.printError(Serial);otaWriting=false;Update.abort();}}else if(u.status==UPLOAD_FILE_END){if(otaWriting){otaComplete=Update.end(true);if(otaComplete)Serial.printf("[OTA] %u bytes écrits\n",u.totalSize);else Update.printError(Serial);}otaWriting=false;}else if(u.status==UPLOAD_FILE_ABORTED){Update.abort();otaWriting=false;}}
 void handleOtaResult(){if(!otaAuthorized()){sendError(401,"ota_token_required");return;}if(!otaComplete||Update.hasError()){sendError(500,"ota_update_failed");return;}otaComplete=false;StaticJsonDocument<128>d;d["ok"]=true;d["message"]="update_valid_rebooting";sendJson(200,d);delay(500);ESP.restart();}
-void startHttp(){const char*headers[]={"Origin","X-HomePlanner-OTA",HP_KEY_HEADER};server.collectHeaders(headers,3);hpApiRegister(server,journal);server.on("/",HTTP_GET,handlePortal);server.on("/_cfg",HTTP_GET,handlePortal);server.on("/wifi",HTTP_POST,handleWifiSave);server.on("/_cfg/forget",HTTP_POST,handleForget);server.on("/api/v1/health",HTTP_GET,handleHealth);server.on("/api/v1/health",HTTP_OPTIONS,handleOptions);server.on("/api/v1/ota",HTTP_POST,handleOtaResult,handleOtaUpload);server.onNotFound([](){if(apMode){server.sendHeader("Location","http://192.168.4.1/");server.send(302,"text/plain","");}else sendError(404,"not_found");});server.begin();httpStarted=true;Serial.println("[HTTP] server started");}
+void startHttp(){const char*headers[]={"Origin","X-HomePlanner-OTA",HP_KEY_HEADER};server.collectHeaders(headers,3);if(!hpIsSatellite())hpApiRegister(server,journal);server.on("/",HTTP_GET,handlePortal);server.on("/_cfg",HTTP_GET,handlePortal);server.on("/wifi",HTTP_POST,handleWifiSave);server.on("/_cfg/forget",HTTP_POST,handleForget);server.on("/api/v1/health",HTTP_GET,handleHealth);server.on("/api/v1/health",HTTP_OPTIONS,handleOptions);server.on("/api/v1/ota",HTTP_POST,handleOtaResult,handleOtaUpload);server.onNotFound([](){if(apMode){server.sendHeader("Location","http://192.168.4.1/");server.send(302,"text/plain","");}else sendError(404,"not_found");});server.begin();httpStarted=true;Serial.println("[HTTP] server started");}
 void startAp(){apMode=true;WiFi.disconnect(true);WiFi.mode(WIFI_AP_STA);WiFi.softAP(hpConfig.apSsid.c_str(),hpConfig.apPassword.c_str());dns.start(53,"*",WiFi.softAPIP());if(!httpStarted)startHttp();Serial.printf("[WiFi] AP %s / %s ; portal http://192.168.4.1/\n",hpConfig.apSsid.c_str(),hpConfig.apPassword.c_str());drawScreen();}
-void startMdns(){MDNS.end();if(MDNS.begin(hpConfig.hostname.c_str()))MDNS.addService("http","tcp",80);
+void startMdns(){MDNS.end();if(MDNS.begin(hpHost.c_str())){MDNS.addService("http","tcp",80);MDNS.addServiceTxt("http","tcp","role",hpIsSatellite()?"satellite":"primary");}
   // Heure française, dès qu'Internet répond.
   configTzTime(hpui::TZ_FRANCE,"fr.pool.ntp.org","pool.ntp.org");}
 bool connectKnown(){for(uint8_t i=0;i<hpConfig.count;i++){String ssid=hpConfig.networks[i].ssid;Serial.printf("[WiFi] trying %s\n",ssid.c_str());WiFi.begin(ssid.c_str(),hpConfig.networks[i].password.c_str());uint32_t start=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-start<kStaTimeoutMs)delay(100);if(WiFi.status()==WL_CONNECTED){apMode=false;Serial.printf("[WiFi] connected: %s\n",WiFi.localIP().toString().c_str());return true;}WiFi.disconnect();}return false;}
@@ -133,9 +146,16 @@ static void startStorage(int attempts){
 }
 void hpPairingRequested(uint32_t client){screen.askPairing(client,millis());}
 void hpClientAuthorized(uint32_t client){screen.authorized(client);}
-void setup(){boardPower();delay(250);Serial.begin(115200);uint32_t wait=millis();while(!Serial&&millis()-wait<1800)delay(10);Serial.println("\n=== HomePlanner " HP_FIRMWARE " : " HP_BOARD_NAME " ===");Serial.printf("[BOOT] reset reason %d (1 power-on, 3 software, 4 panic, 15 brown-out)\n",(int)esp_reset_reason());pinMode(HP_PIN_BUTTON,INPUT_PULLUP);if(!boardInit())Serial.println("[BOARD] LCD/SPI init failed");else hpScreenMessage("Démarrage",HP_FIRMWARE);hpConfigLoad();prefs.begin("homeplanner",false);otaToken=prefs.getString("ota","");prefs.end();hpScreenMessage("Carte SD","Lecture...");startStorage(3);WiFi.persistent(false);WiFi.setSleep(false);WiFi.setHostname(hpConfig.hostname.c_str());WiFi.mode(WIFI_STA);hpKeyLoad();hpScreenMessage("Wi-Fi","Connexion...");if(connectKnown()){startMdns();startHttp();drawScreen();}else startAp();Serial.println("[READY] s=status, compact, key, newkey, x=clear Wi-Fi, ota-token <secret>, devices, unpair-all");}
-void loop(){if(apMode)dns.processNextRequest();if(httpStarted)server.handleClient();maintainJournal();handleButton();
+void setup(){boardPower();delay(250);Serial.begin(115200);uint32_t wait=millis();while(!Serial&&millis()-wait<1800)delay(10);Serial.println("\n=== HomePlanner " HP_FIRMWARE " : " HP_BOARD_NAME " ===");Serial.printf("[BOOT] reset reason %d (1 power-on, 3 software, 4 panic, 15 brown-out)\n",(int)esp_reset_reason());pinMode(HP_PIN_BUTTON,INPUT_PULLUP);if(!boardInit())Serial.println("[BOARD] LCD/SPI init failed");else hpScreenMessage("Démarrage",HP_FIRMWARE);hpConfigLoad();prefs.begin("homeplanner",false);otaToken=prefs.getString("ota","");prefs.end();const bool sat=hpPeerLoad();hpHost=sat?hpPeerHostname():hpConfig.hostname;if(!sat){hpScreenMessage("Carte SD","Lecture...");startStorage(3);}WiFi.persistent(false);WiFi.setSleep(false);WiFi.setHostname(hpHost.c_str());WiFi.mode(WIFI_STA);hpKeyLoad();hpScreenMessage("Wi-Fi","Connexion...");
+  if(connectKnown()){
+    // Centrale neuve : y a-t-il déjà une centrale dans la maison ? Si oui, on demande à la rejoindre au lieu de prendre son nom.
+    const bool fresh=!sat&&hpDeviceCount()==0&&(!journal||journal->core().entities().empty());
+    if(fresh){hpHost=hpPeerHostname();startMdns();hpScreenMessage("Recherche","d'une centrale...");if(!hpPeerSearch()){hpHost=hpConfig.hostname;startMdns();}}
+    else startMdns();
+    startHttp();drawScreen();
+  }else startAp();Serial.println("[READY] s=status, compact, key, newkey, x=clear Wi-Fi, ota-token <secret>, devices, unpair-all, peer-forget");}
+void loop(){if(apMode)dns.processNextRequest();if(httpStarted)server.handleClient();maintainJournal();handleButton();hpPeerTick(!apMode&&WiFi.status()==WL_CONNECTED);if(hpPeerGaveUp()){hpHost=hpConfig.hostname;startMdns();shown="";}
 #if HP_HAS_TOUCH
 handleTouch();
 #endif
-static String line;while(Serial.available()){char c=(char)Serial.read();if(c=='\r')continue;if(c=='\n'){line.trim();if(line=="compact"){if(rotation&&rotation->compact())Serial.printf("[JOURNAL] compacted to gen %lu, %llu bytes\n",(unsigned long)rotation->generation(),(unsigned long long)journal->bytes());else Serial.printf("[JOURNAL] compaction failed: %s\n",rotation?rotation->error().c_str():"no journal");}else if(line=="s")Serial.printf("mode=%s ip=%s sd=%s journal=%s heap=%u\n",apMode?"AP":"STA",(apMode?WiFi.softAPIP():WiFi.localIP()).toString().c_str(),sdOk?"ok":"error",journalOk?"ok":"error",(unsigned)ESP.getFreeHeap());else if(line=="x"){hpConfigClear();hpConfigSave();ESP.restart();}else if(line=="key")Serial.printf("[KEY] %s\n",hpKey().c_str());else if(line=="devices")Serial.printf("[DEVICES] %u paired\n",(unsigned)hpDeviceCount());else if(line=="unpair-all"){hpDevicesClear();Serial.println("[DEVICES] all removed");}else if(line=="newkey"){hpKeyRenew();Serial.printf("[KEY] %s\n",hpKey().c_str());drawScreen();}else if(line.startsWith("ota-token ")){otaToken=line.substring(10);otaToken.trim();prefs.begin("homeplanner",false);prefs.putString("ota",otaToken);prefs.end();Serial.println("[OTA] token stored in NVS");}else if(line.length())Serial.println("Commands: s=status, compact, key, newkey, devices, unpair-all, x=clear Wi-Fi, ota-token <secret>");line="";}else if(line.length()<180)line+=c;}static uint32_t lastDraw=0;if(millis()-lastDraw>5000){lastDraw=millis();maintainWifi();}static uint32_t lastCard=0,lastRedraw=0;if(!sdOk&&millis()-lastCard>30000){lastCard=millis();startStorage(1);shown="";}if(millis()-lastRedraw>60000){lastRedraw=millis();shown="";}static uint32_t lastScreen=0;if(millis()-lastScreen>250){lastScreen=millis();refreshLife();hpWeatherPoll(!apMode&&WiFi.status()==WL_CONNECTED&&time(nullptr)>1700000000,hasPlace,placeLat,placeLon);drawScreen();}delay(5);}
+static String line;while(Serial.available()){char c=(char)Serial.read();if(c=='\r')continue;if(c=='\n'){line.trim();if(line=="compact"){if(rotation&&rotation->compact())Serial.printf("[JOURNAL] compacted to gen %lu, %llu bytes\n",(unsigned long)rotation->generation(),(unsigned long long)journal->bytes());else Serial.printf("[JOURNAL] compaction failed: %s\n",rotation?rotation->error().c_str():"no journal");}else if(line=="s")Serial.printf("mode=%s ip=%s sd=%s journal=%s heap=%u\n",apMode?"AP":"STA",(apMode?WiFi.softAPIP():WiFi.localIP()).toString().c_str(),sdOk?"ok":"error",journalOk?"ok":"error",(unsigned)ESP.getFreeHeap());else if(line=="x"){hpConfigClear();hpConfigSave();ESP.restart();}else if(line=="key")Serial.printf("[KEY] %s\n",hpKey().c_str());else if(line=="devices")Serial.printf("[DEVICES] %u paired\n",(unsigned)hpDeviceCount());else if(line=="unpair-all"){hpDevicesClear();Serial.println("[DEVICES] all removed");}else if(line=="peer-forget"){hpPeerForget();Serial.println("[PEER] forgotten, restarting");delay(300);ESP.restart();}else if(line=="newkey"){hpKeyRenew();Serial.printf("[KEY] %s\n",hpKey().c_str());drawScreen();}else if(line.startsWith("ota-token ")){otaToken=line.substring(10);otaToken.trim();prefs.begin("homeplanner",false);prefs.putString("ota",otaToken);prefs.end();Serial.println("[OTA] token stored in NVS");}else if(line.length())Serial.println("Commands: s=status, compact, key, newkey, devices, unpair-all, x=clear Wi-Fi, ota-token <secret>");line="";}else if(line.length()<180)line+=c;}static uint32_t lastDraw=0;if(millis()-lastDraw>5000){lastDraw=millis();maintainWifi();}static uint32_t lastCard=0,lastRedraw=0;if(!sdOk&&!hpIsSatellite()&&millis()-lastCard>30000){lastCard=millis();startStorage(1);shown="";}if(millis()-lastRedraw>60000){lastRedraw=millis();shown="";}static uint32_t lastScreen=0;if(millis()-lastScreen>250){lastScreen=millis();refreshLife();hpWeatherPoll(!apMode&&WiFi.status()==WL_CONNECTED&&time(nullptr)>1700000000,hasPlace,placeLat,placeLon);drawScreen();}delay(5);}
