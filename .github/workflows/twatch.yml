@@ -6,6 +6,11 @@ on:
   pull_request:
     paths: ["platform/twatch/**", ".github/workflows/twatch.yml"]
   workflow_dispatch:
+    inputs:
+      addresses:
+        description: "Adresses de la trace d'un plantage (Backtrace: 0x4013193d 0x401b9669 ...)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -43,6 +48,13 @@ jobs:
           python -m pip install --upgrade platformio
           platform/twatch/install.sh watch
           pio run -d watch -e ${{ matrix.env }}
+      - name: Décoder une trace de plantage
+        if: ${{ github.event.inputs.addresses != '' }}
+        run: |
+          tool=$(find ~/.platformio/packages -name 'xtensa-esp32-elf-addr2line' | head -1)
+          addresses=$(echo "${{ github.event.inputs.addresses }}" | grep -oE '0x[0-9a-fA-F]{8}' | tr '\n' ' ')
+          echo "== ${{ matrix.env }} =="
+          "$tool" -pfiaC -e watch/.pio/build/${{ matrix.env }}/firmware.elf $addresses
       - uses: actions/upload-artifact@v4
         with:
           name: home-${{ matrix.env }}
