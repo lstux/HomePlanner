@@ -21,8 +21,9 @@ void hpDevicesClear();
 void hpDevicesMaintain();
 // La clé est-elle celle d'un téléphone admin de cette centrale (principale) ?
 bool hpAdminKey(const char* key);
-// Modifie une liste partagée (« bins », « shopping »...) sur cette centrale ; change() rend le nouveau texte.
-bool hpListUpdate(const char* id, const std::function<std::string(const std::string&)>& change);
+// Modifie une donnée partagée (liste « bins » ou « shopping », progression d'une routine) sur cette centrale ;
+// change() reçoit le texte actuel et rend le nouveau.
+bool hpEntityUpdate(const char* type, const char* id, const std::function<std::string(const std::string&)>& change);
 
 // journal may point to nullptr when storage is unavailable.
 void hpApiRegister(WebServer& server, home::JournaledSyncCore*& journal);

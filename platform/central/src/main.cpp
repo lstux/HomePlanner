@@ -20,6 +20,9 @@
 #include "api.h"
 #include "peer.h"
 #include "bins.h"
+#if HP_HAS_TOUCH
+#include "screen_dash.h"
+#endif
 #include "sd_journal_store.h"
 #include "home/journal_rotation.h"
 #include <esp_system.h>
@@ -42,25 +45,28 @@ std::vector<hpui::RoutineView> views; bool hasPlace=false; double placeLat=0,pla
 // et reste annulable une minute.
 bool binsDirty=true;
 #if HP_HAS_TOUCH
-std::string binsJson,shoppingJson,binsMarkedNames; hpbins::Reminder binsDue; std::vector<std::string> binsMarked; uint32_t binsMarkedAt=0; bool binsMarkedOn=false; int shoppingCount=-1;
+std::string binsJson,shoppingJson,binsMarkedNames; hpbins::Reminder binsDue; std::vector<std::string> binsMarked; uint32_t binsMarkedAt=0; bool binsMarkedOn=false;
+// Tableau de bord : ce qu'il montre, l'onglet affiché et les réglages d'écran de cette centrale.
+HpDash board; dash::Navigation nav; dash::ScreenSettings screenCfg=dash::screenSettings("",""); std::string today;
 constexpr uint32_t kBinsUndoMs=60000;
 std::string binsNames(const hpbins::Reminder& r){std::string out;for(const auto& item:r.items){std::string word=item.name.substr(0,item.name.find(' '));out+=(out.empty()?"":" + ")+word;}return out;}
 void refreshBins(const struct tm& t,const std::string& familyJson){
-  shoppingCount=hpbins::shoppingCount(shoppingJson);
   binsDue=hpbins::reminder(familyJson,binsJson,t.tm_year+1900,t.tm_mon+1,t.tm_mday,t.tm_hour);
   if(binsMarkedOn&&millis()-binsMarkedAt>=kBinsUndoMs)binsMarkedOn=false;
 }
 HpBins binsState(){return binsMarkedOn?BINS_DONE:binsDue.when!=hpbins::WHEN_NONE?BINS_DUE:BINS_NONE;}
-// Écrit « sorties » (ou l'annule) sur la principale, ou sur cette centrale si c'est elle.
+uint64_t nowMs(){struct timeval tv;gettimeofday(&tv,nullptr);return static_cast<uint64_t>(tv.tv_sec)*1000+tv.tv_usec/1000;}
+// Écrit sur la principale, ou sur cette centrale si c'est elle.
+bool writeShared(const char* type,const char* id,const std::function<std::string(const std::string&)>& change){return hpIsSatellite()?hpPeerUpdate(type,id,change):hpEntityUpdate(type,id,change);}
+// Écrit « sorties » (ou l'annule).
 bool writeBins(const std::vector<std::string>& keys,bool out){
-  struct timeval tv;gettimeofday(&tv,nullptr);const uint64_t ms=static_cast<uint64_t>(tv.tv_sec)*1000+tv.tv_usec/1000;
-  const auto change=[&](const std::string& current){return hpbins::mark(current,keys,out,ms);};
-  return hpIsSatellite()?hpPeerListUpdate("bins",change):hpListUpdate("bins",change);
+  const uint64_t ms=nowMs();
+  return writeShared("list","bins",[&](const std::string& current){return hpbins::mark(current,keys,out,ms);});
 }
-// Un toucher sur le bouton des poubelles : les valide, ou annule pendant la minute qui suit. Vrai si le toucher était pour lui.
-bool tapBins(){
+// Un toucher sur le bouton des poubelles : les valide, ou annule pendant la minute qui suit.
+void tapBins(){
   const HpBins state=binsState();
-  if(state==BINS_NONE)return false;
+  if(state==BINS_NONE)return;
   if(state==BINS_DUE){
     std::vector<std::string> keys;for(const auto& item:binsDue.items)keys.push_back(item.key);
     if(writeBins(keys,true)){binsMarked=keys;binsMarkedNames=binsNames(binsDue);binsMarkedAt=millis();binsMarkedOn=true;Serial.println("[BINS] marked out");}
@@ -69,7 +75,17 @@ bool tapBins(){
     if(writeBins(binsMarked,false)){binsMarkedOn=false;Serial.println("[BINS] undone");}
     else Serial.println("[BINS] could not undo");
   }
-  binsDirty=true;return true;
+}
+// Coche ou décoche une étape de la routine affichée, ou un article de courses.
+void tapStep(size_t column,size_t index){
+  if(column>=board.routine.columns.size()||index>=board.routine.columns[column].steps.size())return;
+  const std::string entity=board.routine.columns[column].entity;const dash::Step step=board.routine.columns[column].steps[index];const int64_t ms=nowMs();
+  if(!writeShared("progress",entity.c_str(),[&](const std::string& current){return dash::markStep(current,today,step.id,!step.done,ms);}))Serial.println("[ROUTINE] could not save");
+}
+void tapItem(size_t index){
+  if(index>=board.shopping.size())return;
+  const dash::Item item=board.shopping[index];const uint64_t ms=nowMs();
+  if(!writeShared("list","shopping",[&](const std::string& current){return dash::markItem(current,item.id,!item.done,ms);}))Serial.println("[SHOPPING] could not save");
 }
 #endif
 void refreshLife(){
@@ -78,8 +94,11 @@ void refreshLife(){
   if(!sat&&!journal)return;
   const uint64_t current=sat?hpMirror().sequence:journal->core().lastSequence();
   const bool changed=current!=sequence;
+#if !HP_HAS_TOUCH
   // Une donnée reçue (case cochée, ajout...) rallume l'écran ; la synchro sans changement n'écrit rien.
+  // Les écrans tactiles suivent leurs plages d'extinction.
   if(changed&&sequence!=UINT64_MAX)screen.activity(millis());
+#endif
   if(!changed&&!binsDirty&&millis()-last<5000)return;
   sequence=current;last=millis();binsDirty=false;
   std::map<std::string,std::string> progress;
@@ -88,10 +107,17 @@ void refreshLife(){
     familyJson=json;
     if(!hp::parseConfig(familyJson.c_str(),family))family=hp::Config();
     hasPlace=hpui::weatherPlace(familyJson.c_str(),placeLat,placeLon);
+#if HP_HAS_TOUCH
+    screenCfg=dash::screenSettings(familyJson,hpIsSatellite()?std::string(hpPeerName().c_str()):std::string("primary"));
+#endif
   };
+#if HP_HAS_TOUCH
+  std::vector<std::string> events;
+#endif
   if(sat){progress=hpMirror().progress;if(changed&&hpMirror().known)takeFamily(hpMirror().family);
 #if HP_HAS_TOUCH
     binsJson=hpMirror().bins;shoppingJson=hpMirror().shopping;
+    for(const auto& list:hpMirror().events)events.push_back(list.second);
 #endif
   }
   else{
@@ -106,9 +132,17 @@ void refreshLife(){
 #if HP_HAS_TOUCH
     else if(e.entity_type=="list"&&e.entity_id=="bins")binsJson=e.payload;
     else if(e.entity_type=="list"&&e.entity_id=="shopping")shoppingJson=e.payload;
+    else if(e.entity_type=="list"&&e.entity_id.compare(0,6,"events")==0)events.push_back(e.payload);
 #endif
   }}
   views.clear();
+#if HP_HAS_TOUCH
+  board.agenda.clear();board.routine=dash::Routine();
+  // Pendant qu'on fait les courses, les lignes ne bougent pas sous le doigt.
+  std::vector<dash::Item> items=dash::shopping(shoppingJson);
+  if(nav.tab==dash::SHOPPING)dash::keepOrder(items,board.shopping);
+  board.shopping.swap(items);
+#endif
   struct timeval tv;gettimeofday(&tv,nullptr);
   if(tv.tv_sec<=1700000000)return;
   struct tm t;localtime_r(&tv.tv_sec,&t);char date[12];strftime(date,sizeof(date),"%Y-%m-%d",&t);
@@ -116,11 +150,24 @@ void refreshLife(){
   views=hpui::routineViews(family,progress,now);
 #if HP_HAS_TOUCH
   refreshBins(t,familyJson);
+  today=date;
+  board.agenda=dash::agenda(familyJson,events,today,now.minute);
+  board.routine=dash::routine(familyJson,progress,now);
 #endif
 }
-hpui::Mode screenMode(){return screen.mode(apMode||(!hpIsSatellite()&&(!sdOk||!journalOk)),millis(),!views.empty());}
+hpui::Mode screenMode(){
+#if HP_HAS_TOUCH
+  struct tm t={};const time_t clock=time(nullptr);int minute=-1;if(clock>1700000000){localtime_r(&clock,&t);minute=t.tm_hour*60+t.tm_min;}
+  screen.schedule(dash::inOffWindow(screenCfg,minute),screenCfg.delay_ms);
+#endif
+  return screen.mode(apMode||(!hpIsSatellite()&&(!sdOk||!journalOk)),millis(),!views.empty());}
 // Redessine seulement quand le contenu change.
 void drawScreen(){
+#if HP_HAS_TOUCH
+  // Une routine qui commence rallume l'écran et passe devant ; sans toucher, on y revient.
+  static bool routine=false;if(!views.empty()&&!routine)screen.wake(millis());routine=!views.empty();
+  nav.update(routine,millis(),screenCfg.delay_ms);
+#endif
   const hpui::Mode mode=screenMode();
   const String ip=apMode?WiFi.softAPIP().toString():WiFi.localIP().toString(),ssid=apMode?hpConfig.apSsid:WiFi.SSID();
   struct tm t={};const time_t now=time(nullptr);const bool timeKnown=now>1700000000;if(timeKnown)localtime_r(&now,&t);
@@ -128,6 +175,15 @@ void drawScreen(){
   const bool night=hpIsNight(minute);hpSetNight(night);
   // Cette centrale demande à rejoindre la principale : message d'attente à la place du reste.
   String next(static_cast<int>(mode));
+#if HP_HAS_TOUCH
+  if(mode==hpui::IDLE){
+    const hpui::Forecast& sky=hpWeather();char date[12]="";if(timeKnown)strftime(date,sizeof(date),"%Y-%m-%d",&t);
+    board.tab=nav.tab;board.page=nav.page;board.minute=minute;board.day=t.tm_mday;board.month=t.tm_mon+1;board.weekday=t.tm_wday;
+    board.weather=sky;board.weather.known=timeKnown&&sky.known&&sky.date==date;board.live=!views.empty();board.satellite=hpIsSatellite();
+    board.bins=binsState();board.binsNames=binsMarkedOn?binsMarkedNames:binsNames(binsDue);board.binsWhen=binsDue.when==hpbins::WHEN_EVE?"Ce soir":"Ce matin";
+    next+=hpDashSignature(board).c_str();
+  }
+#else
   size_t index=0;hpui::Page page=hpui::PAGE_CLOCK;
   if(mode==hpui::IDLE&&timeKnown){
     char today[12];strftime(today,sizeof(today),"%Y-%m-%d",&t);
@@ -137,12 +193,9 @@ void drawScreen(){
   if(mode==hpui::IDLE){
     next+=String("/")+minute+"/"+static_cast<int>(page);
     if(page==hpui::PAGE_ROUTINE){const hpui::RoutineView& v=views[index];next+=String("/")+v.name.c_str()+"/"+static_cast<int>(v.mood)+"/"+hpui::gaugeShort(v.slack).c_str()+(v.done?"d":"")+(v.passed?"p":"")+v.target.c_str()+v.target_minute;}
-#if HP_HAS_TOUCH
-    if(page!=hpui::PAGE_WEATHER)next+=String("/b")+static_cast<int>(binsState())+(binsMarkedOn?binsMarkedNames:binsNames(binsDue)).c_str();
-    if(page==hpui::PAGE_CLOCK){const hpui::Forecast& f=hpWeather();next+=String("/s")+shoppingCount+(f.known?String("w")+static_cast<int>(f.sky)+"/"+f.tmin+"/"+f.tmax:String(""));}
-#endif
     if(page==hpui::PAGE_WEATHER){const hpui::Forecast& f=hpWeather();next+=String("/")+static_cast<int>(f.sky)+"/"+f.tmin+"/"+f.tmax;}
   }
+#endif
   else if(mode==hpui::PAIRING)next+=hpKey();
   else if(mode!=hpui::OFF)next+=ip+ssid+hpKey()+(sdOk?"s":"")+(journalOk?"j":"")+(apMode?"a":"")+(hpIsSatellite()?(hpMirror().reachable?"S":"s"):"");
   next+=night?"/n":"/d";
@@ -157,22 +210,16 @@ void drawScreen(){
   const bool wasOff=shown.startsWith("0")||!shown.length();
   shown=next;
   if(mode==hpui::OFF){lcdBacklight(0);return;}
-  HpBins bins=BINS_NONE;std::string binsWhen,binsList;
 #if HP_HAS_TOUCH
-  bins=binsState();binsList=binsMarkedOn?binsMarkedNames:binsNames(binsDue);binsWhen=binsDue.when==hpbins::WHEN_EVE?"Ce soir":"Ce matin";
-#endif
-  if(mode==hpui::IDLE&&page==hpui::PAGE_ROUTINE)hpScreenRoutine(minute,views[index],bins);
+  if(mode==hpui::IDLE)nav.page=hpDashDraw(board);
+#else
+  if(mode==hpui::IDLE&&page==hpui::PAGE_ROUTINE)hpScreenRoutine(minute,views[index]);
   else if(mode==hpui::IDLE&&page==hpui::PAGE_WEATHER)hpScreenWeather(minute,hpWeather());
   else if(mode==hpui::IDLE){
-    HpHome home;home.minute=minute;home.day=t.tm_mday;home.month=t.tm_mon+1;home.weekday=t.tm_wday;
-    const hpui::Forecast& f=hpWeather();char today[12]="";if(timeKnown)strftime(today,sizeof(today),"%Y-%m-%d",&t);
-    home.weather=timeKnown&&f.known&&f.date==today;home.sky=f.sky;home.tmin=f.tmin;home.tmax=f.tmax;
-#if HP_HAS_TOUCH
-    home.shopping=shoppingCount;
-#endif
-    home.bins=bins;home.binsWhen=binsWhen.c_str();home.binsNames=binsList.c_str();
+    HpHome home;home.minute=minute;home.day=t.tm_mday;home.month=t.tm_mon+1;
     hpScreenIdle(home);
   }
+#endif
   else if(mode==hpui::PAIRING)hpScreenPairing(hpKey().c_str());
   else{HpStatus s;s.sd=sdOk;s.journal=journalOk;s.ap=apMode;s.ip=ip.c_str();s.wifi=ssid.c_str();s.host=hpHost.c_str();s.key=hpKey().c_str();s.satellite=hpIsSatellite();s.primary=hpPrimaryAddress().c_str();s.primaryOk=hpMirror().reachable;hpScreenInfo(s);}
   const int light=hpTheme().backlight;static int lit=-1;
@@ -217,12 +264,30 @@ void maintainWifi(){static uint32_t lostAt=0,lastRetry=0;uint32_t now=millis();i
 constexpr uint32_t kPromoteMs=10000;
 void handleButton(){bool down=digitalRead(HP_PIN_BUTTON)==LOW;if(down){if(!bootWasDown){bootWasDown=true;bootButtonAt=millis();}else if(!hpIsSatellite()&&millis()-bootButtonAt>=hpui::CLEAR_MS){Serial.println("[CFG] clearing Wi-Fi settings");hpConfigClear();hpConfigSave();delay(300);ESP.restart();}}else if(bootWasDown){bootWasDown=false;const uint32_t held=millis()-bootButtonAt;if(hpIsSatellite()&&held>=kPromoteMs){hpScreenMessage("Principale","Redémarrage...");hpPeerPromote();return;}if(hpIsSatellite()&&held>=hpui::CLEAR_MS){Serial.println("[CFG] clearing Wi-Fi settings");hpConfigClear();hpConfigSave();delay(300);ESP.restart();}if(held>=hpui::PRESS_MIN_MS&&held<hpui::HOLD_MS&&hpPairingButton()){Serial.println("[PAIRING] button");drawScreen();return;}screen.release(held,millis());drawScreen();}}
 #if HP_HAS_TOUCH
-// Un toucher compte au relâchement ; un point marque l'endroit lu, pour vérifier la calibration.
-void handleTouch(){static uint32_t lastRead=0,lastDown=0;static bool down=false;static int x=0,y=0,rawA=0,rawB=0;if(millis()-lastRead<25)return;lastRead=millis();int nx,ny,na,nb;if(touchRead(nx,ny,na,nb)){down=true;lastDown=millis();x=nx;y=ny;rawA=na;rawB=nb;return;}if(!down||millis()-lastDown<80)return;down=false;const hpui::Mode mode=screenMode();
-#if HP_HAS_TOUCH
-  if(mode==hpui::IDLE&&hpBinsHit(x,y)){screen.activity(millis());if(tapBins()){Serial.printf("[TOUCH] bins x=%d y=%d\n",x,y);refreshLife();drawScreen();return;}}
-#endif
-  screen.tap(hpTapZone(mode,apMode,x,y),millis());Serial.printf("[TOUCH] x=%d y=%d raw=%d,%d\n",x,y,rawA,rawB);drawScreen();if(screenMode()!=hpui::OFF)drawRect(x-3,y-3,7,7,hpTheme().accent);}
+// Un toucher compte au relâchement. Écran éteint : il ne fait que rallumer. Sur les écrans d'infos et de code, un point
+// marque l'endroit lu, pour vérifier la calibration.
+void handleTouch(){static uint32_t lastRead=0,lastDown=0;static bool down=false;static int x=0,y=0,rawA=0,rawB=0;if(millis()-lastRead<25)return;lastRead=millis();int nx,ny,na,nb;if(touchRead(nx,ny,na,nb)){down=true;lastDown=millis();x=nx;y=ny;rawA=na;rawB=nb;return;}if(!down||millis()-lastDown<80)return;down=false;
+  if(hpPeerState()==PEER_WAITING)return;
+  const hpui::Mode mode=screenMode();Serial.printf("[TOUCH] x=%d y=%d raw=%d,%d\n",x,y,rawA,rawB);
+  nav.touch(millis());
+  if(mode==hpui::IDLE){
+    screen.activity(millis());
+    const HpHit hit=hpDashHit(x,y);
+    switch(hit.action){
+      case ACT_TAB:nav.open(static_cast<dash::Tab>(hit.arg),millis());break;
+      case ACT_PAGE:nav.page=hit.arg;break;
+      case ACT_BINS:tapBins();break;
+      case ACT_STEP:tapStep(hit.arg,hit.step);break;
+      case ACT_ITEM:tapItem(hit.arg);break;
+      case ACT_PAIR:screen.tap(hpui::TAP_CODE,millis());break;
+      case ACT_INFO:screen.tap(hpui::TAP_ELSEWHERE,millis());break;
+      case ACT_OFF:screen.tap(hpui::TAP_SCREEN_OFF,millis());break;
+      case ACT_NONE:return;
+    }
+    binsDirty=true;refreshLife();drawScreen();return;
+  }
+  screen.tap(hpTapZone(mode,apMode,x,y),millis());drawScreen();
+  const hpui::Mode now=screenMode();if(now!=hpui::OFF&&now!=hpui::IDLE)drawRect(x-3,y-3,7,7,hpTheme().accent);}
 #endif
 }
 // Carte puis journal. Plusieurs essais : au branchement, la carte met parfois du temps à répondre.

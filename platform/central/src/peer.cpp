@@ -5,9 +5,11 @@
 #include <HTTPClient.h>
 #include <Preferences.h>
 #include <WiFi.h>
+#include <esp_random.h>
 
 #include "api.h"
 #include "board.h"
+#include "board_config.h"
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -16,7 +18,11 @@
 namespace {
 constexpr char kPrimaryName[] = "homeplanner";  // nom réseau de la centrale principale
 constexpr uint32_t kReadMs = 15000, kJoinPollMs = 2000, kRetryMs = 60000, kTimeoutMs = 4000, kGiveUpMs = 10 * 60000;
+#if HP_HAS_TOUCH
+constexpr size_t kMaxSnapshot = 160 * 1024;  // avec les listes de l'agenda (écrans à mémoire PSRAM)
+#else
 constexpr size_t kMaxSnapshot = 48 * 1024;
+#endif
 
 HpPeerState state = PEER_NONE;
 HpMirror mirror;
@@ -201,7 +207,11 @@ void replicateDevices() {
 
 void readPrimary() {
   String answer;
-  const int code = call(address, "/api/v1/sync/snapshot?types=config,progress,list:bins,list:shopping", "GET", "", answer, token);
+  String path = "/api/v1/sync/snapshot?types=config,progress,list:bins,list:shopping";
+#if HP_HAS_TOUCH
+  for (int i = 0; i < 8; ++i) path += String(",list:events") + i;
+#endif
+  const int code = call(address, path.c_str(), "GET", "", answer, token);
   if (code == 401) {  // retirée de la maison par un adulte : redevient une centrale neuve
     Serial.println("[PEER] removed from the household");
     hpPeerForget();
@@ -229,16 +239,16 @@ void readPrimary() {
   HpMirror next;
   next.sequence = doc["last_sequence"] | 0;
   for (JsonObjectConst entity : doc["entities"].as<JsonArrayConst>()) {
-    if (entity["deleted"] == true) continue;
     const char* type = entity["type"] | "";
     const char* id = entity["id"] | "";
     const char* payload = entity["payload"] | "";
+    next.revisions[std::string(type) + ":" + id] = entity["revision"] | 0;  // gardée aussi pour une donnée effacée
+    if (entity["deleted"] == true) continue;
     if (!strcmp(type, "config") && !strcmp(id, "family")) next.family = payload;
     else if (!strcmp(type, "progress")) next.progress[id] = payload;
-    else if (!strcmp(type, "list") && !strcmp(id, "bins")) {
-      next.bins = payload;
-      next.binsRevision = entity["revision"] | 0;
-    } else if (!strcmp(type, "list") && !strcmp(id, "shopping")) next.shopping = payload;
+    else if (!strcmp(type, "list") && !strcmp(id, "bins")) next.bins = payload;
+    else if (!strcmp(type, "list") && !strcmp(id, "shopping")) next.shopping = payload;
+    else if (!strcmp(type, "list") && !strncmp(id, "events", 6)) next.events[id] = payload;
   }
   next.known = true;
   next.reachable = true;
@@ -257,21 +267,28 @@ bool hpPeerAdminCheck(const char* phoneKey) {
   return false;
 }
 
-bool hpPeerListUpdate(const char* id, const std::function<std::string(const std::string&)>& change) {
-  if (state != PEER_SATELLITE || strcmp(id, "bins") || !mirror.known) return false;
+bool hpPeerUpdate(const char* type, const char* id, const std::function<std::string(const std::string&)>& change) {
+  if (state != PEER_SATELLITE || !mirror.known) return false;
+  const bool progress = !strcmp(type, "progress");
+  if (!progress && strcmp(id, "bins") && strcmp(id, "shopping")) return false;
+  const std::string key = std::string(type) + ":" + id;
   static uint32_t counter = 0;
   for (int attempt = 0; attempt < 2; ++attempt) {
-    const std::string payload = change(mirror.bins);
+    std::string& current = progress ? mirror.progress[id] : strcmp(id, "bins") ? mirror.shopping : mirror.bins;
+    const uint32_t revision = mirror.revisions.count(key) ? mirror.revisions[key] : 0;
+    const std::string payload = change(current);
     DynamicJsonDocument push(payload.size() + 512);
     push["protocol_version"] = 1;
     JsonObject command = push.createNestedArray("commands").createNestedObject();
     char op[48];
-    snprintf(op, sizeof(op), "peer-%08lx-%lu", static_cast<unsigned long>(millis()), static_cast<unsigned long>(++counter));
+    // L'identifiant doit rester unique d'un démarrage à l'autre : la principale ignore un « op_id » déjà vu.
+    snprintf(op, sizeof(op), "peer-%08lx-%08lx-%lu", static_cast<unsigned long>(esp_random()), static_cast<unsigned long>(millis()),
+             static_cast<unsigned long>(++counter));
     command["op_id"] = op;
-    command["entity_type"] = "list";
+    command["entity_type"] = type;
     command["entity_id"] = id;
-    command["action"] = mirror.binsRevision ? "set" : "create";
-    command["expected_revision"] = mirror.binsRevision;
+    command["action"] = revision ? "set" : "create";
+    command["expected_revision"] = revision;
     command["payload"] = payload;
     String request, answer;
     serializeJson(push, request);
@@ -280,12 +297,12 @@ bool hpPeerListUpdate(const char* id, const std::function<std::string(const std:
     if (deserializeJson(reply, answer)) return false;
     const char* status = reply["results"][0]["status"] | "";
     if (!strcmp(status, "applied") || !strcmp(status, "duplicate")) {
-      mirror.bins = payload;
-      mirror.binsRevision = reply["results"][0]["entity_revision"] | mirror.binsRevision + 1;
+      current = payload;
+      mirror.revisions[key] = reply["results"][0]["entity_revision"] | revision + 1;
       return true;
     }
     if (strcmp(status, "conflict")) return false;
-    readPrimary();  // quelqu'un d'autre a modifié la liste entre-temps : on reprend sur ses données
+    readPrimary();  // quelqu'un d'autre a modifié la donnée entre-temps : on reprend sur ses données
   }
   return false;
 }
@@ -311,6 +328,7 @@ uint64_t hpReplicaSequence() { return replicaSeq; }
 bool hpIsSatellite() { return state == PEER_SATELLITE; }
 String hpPeerHostname() { return String("home-") + suffix(); }
 const String& hpPrimaryAddress() { return address; }
+const String& hpPeerName() { return name; }
 HpPeerState hpPeerState() { return state; }
 const HpMirror& hpMirror() { return mirror; }
 

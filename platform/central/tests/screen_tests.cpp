@@ -12,6 +12,9 @@
 #include "board_config.h"
 #include "screen.h"
 #include "screen_state.h"
+#if HP_HAS_TOUCH && LCD_W > LCD_H
+#include "screen_dash.h"
+#endif
 
 static uint16_t frame[LCD_H][LCD_W];
 void lcdBlit(int x, int y, int w, int h, const uint16_t* p) {
@@ -33,11 +36,14 @@ static void save(const char* name) {
   fclose(f);
 }
 
+#if !(HP_HAS_TOUCH && LCD_W > LCD_H)
 static HpHome homeAt(int minute, int day, int month, int weekday) {
   HpHome h;
-  h.minute = minute; h.day = day; h.month = month; h.weekday = weekday;
+  (void)weekday;
+  h.minute = minute; h.day = day; h.month = month;
   return h;
 }
+#endif
 
 static void testState() {
   using namespace hpui;
@@ -100,6 +106,27 @@ static void testState() {
   v.release(HOLD_MS, 6000002);  // éteint à la main : une donnée ne rallume pas
   v.activity(6000003);
   assert(v.mode(false, 6000003, true) == OFF);
+  // plages d'extinction (écrans tactiles)
+  ScreenState w;
+  w.schedule(false, 30000);
+  assert(w.mode(false, SLEEP_MS * 4) == IDLE);  // hors plage : toujours allumé
+  w.schedule(true, 30000);
+  assert(w.mode(false, SLEEP_MS * 4) == OFF);  // la plage commence, personne ne touche depuis longtemps
+  w.tap(TAP_ELSEWHERE, 4000000);               // un toucher rallume sans rien activer
+  assert(w.mode(false, 4000000) == IDLE && w.mode(false, 4029999) == IDLE);
+  assert(w.mode(false, 4030000) == OFF);
+  assert(w.mode(false, 4040000, true) == IDLE);  // routine : allumé
+  assert(w.mode(true, 4050000) == FAULT);        // panne aussi
+  w.askPairing(1, 4100000);                      // et l'appairage
+  assert(w.mode(false, 4100000) == PAIRING);
+  w.authorized(1);
+  assert(w.mode(false, 4101000) == IDLE && w.mode(false, 4130000) == OFF);
+  w.schedule(false, 30000);  // fin de la plage : l'écran se rallume
+  assert(w.mode(false, 4200000) == IDLE);
+  w.tap(TAP_SCREEN_OFF, 4200001);
+  assert(w.mode(false, 4200001, true) == OFF);  // éteint à la main
+  w.wake(4200003);  // une routine commence : rallumé même après une extinction à la main
+  assert(w.mode(false, 4200003, true) != OFF);
   // débordement de millis()
   s.activity(0xFFFFFF00u);
   s.release(200, 0xFFFFFF00u);
@@ -165,6 +192,7 @@ static void testLife() {
   assert(idlePage(CLOCK_MS, 0, false, index) == PAGE_CLOCK && idlePage(CLOCK_MS + WEATHER_MS, 0, true, index) == PAGE_CLOCK);
   assert(idlePage(MEMBER_MS, 2, true, index) == PAGE_ROUTINE && index == 1);
 
+#if !(HP_HAS_TOUCH && LCD_W > LCD_H)
   RoutineView v;
   v.name = "L\xC3\xA9o";
   v.target = "D\xC3\xA9part";
@@ -188,6 +216,7 @@ static void testLife() {
     hpScreenWeather(7 * 60 + 5, f);
     save(("meteo-" + std::to_string(sky)).c_str());
   }
+#endif
 }
 
 // L'heure affichée, à partir de l'heure universelle donnée par le réseau.
@@ -207,6 +236,106 @@ static void testTimezone() {
   expectLocal(1792890000, 25, 2, 0);
 }
 
+#if HP_HAS_TOUCH && LCD_W > LCD_H
+// Le premier endroit de l'écran qui déclenche cette action.
+static bool find(HpAction action, int arg, int step = 0) {
+  for (int y = 0; y < LCD_H; y += 2)
+    for (int x = 0; x < LCD_W; x += 2) {
+      const HpHit hit = hpDashHit(x, y);
+      if (hit.action == action && hit.arg == arg && hit.step == step) return true;
+    }
+  return false;
+}
+static void testDash() {
+  HpDash d;
+  d.minute = 18 * 60 + 40; d.day = 1; d.month = 12; d.weekday = 2;
+  d.weather.known = true; d.weather.sky = hpui::PARTLY; d.weather.tmin = 4; d.weather.tmax = 10;
+  d.weather.next = true; d.weather.next_sky = hpui::RAIN; d.weather.next_tmin = -3; d.weather.next_tmax = 12;
+  dash::Day today, tomorrow;
+  today.label = "Aujourd'hui";
+  today.events = {{"Piscine", "19:30", 0xffd3a8}, {"Mamie à la maison pour le week-end prolongé", "", 0xb9e0ff}};
+  tomorrow.label = "Demain";
+  tomorrow.events = {{"Dentiste", "08:30", 0xc9efc0}};
+  d.agenda = {today, tomorrow};
+  const char* const names[] = {"Lait", "Pain complet de la boulangerie", "Pommes", "Pâtes", "Œufs", "Café", "Riz", "Savon", "Sel", "Thé"};
+  for (int i = 0; i < 10; ++i) d.shopping.push_back({std::to_string(i), names[i], i >= 8});
+  hpDashDraw(d); save("accueil");
+  assert(hpDashHit(30, 220).action == ACT_TAB && hpDashHit(30, 220).arg == dash::HOME);
+  assert(hpDashHit(290, 220).arg == dash::MORE);
+  assert(find(ACT_TAB, dash::WEATHER) && find(ACT_TAB, dash::AGENDA) && find(ACT_TAB, dash::SHOPPING) && !find(ACT_BINS, 0));
+  assert(hpDashHit(60, 100).action == ACT_NONE);  // l'heure et la mascotte ne font rien
+  d.bins = BINS_DUE; d.binsWhen = "Ce soir"; d.binsNames = "Tri + Ordures";
+  hpDashDraw(d); save("accueil-poubelles");
+  assert(hpDashHit(220, 170).action == ACT_BINS);
+  d.bins = BINS_DONE; hpDashDraw(d); save("accueil-sorties");
+  HpDash empty;
+  hpDashDraw(empty); save("accueil-sans-heure");
+
+  d.bins = BINS_NONE;
+  d.tab = dash::AGENDA;
+  assert(hpDashDraw(d) == 0); save("agenda");
+  for (int i = 0; i < 6; ++i) d.agenda.push_back({"jeu. 10 déc.", {{"Rendez-vous " + std::to_string(i), "10:00", 0xddd0ff}}});
+  assert(hpDashDraw(d) == 0 && find(ACT_PAGE, 1)); save("agenda-pages");
+  d.page = 99;
+  assert(hpDashDraw(d) > 0); save("agenda-fin");
+  d.page = 0;
+
+  d.tab = dash::SHOPPING;
+  assert(hpDashDraw(d) == 0); save("courses");
+  assert(find(ACT_ITEM, 0) && find(ACT_ITEM, 5) && !find(ACT_ITEM, 6) && find(ACT_PAGE, 1));
+  d.page = 1;
+  assert(hpDashDraw(d) == 1 && find(ACT_ITEM, 9)); save("courses-2");
+  d.page = 0;
+  d.shopping.resize(5);
+  hpDashDraw(d); save("courses-peu");
+  assert(!find(ACT_PAGE, 1));
+
+  d.tab = dash::ROUTINE;
+  hpDashDraw(d); save("routine-vide");
+  d.routine.title = "Soir d'école · Au lit 20:30";
+  for (const char* name : {"Léo", "Alexandrine-Marguerite", "Zoé"}) {
+    dash::Column c;
+    c.name = name; c.entity = "a/soir"; c.gauge = "+6 min"; c.percent = 40;
+    c.steps = {{"a", "Ranger", true, false}, {"b", "Prendre la douche", false, true}, {"c", "Dents", false, false}, {"d", "Pyjama", false, false}};
+    d.routine.columns.push_back(c);
+  }
+  d.routine.columns[1].gauge = "C'est l'heure"; d.routine.columns[1].percent = -100; d.routine.columns[1].tone = 2;
+  d.live = true;
+  assert(hpDashDraw(d) == 0); save("routine");
+  assert(find(ACT_STEP, 0, 0) && find(ACT_STEP, 0, 2) && !find(ACT_STEP, 0, 3) && find(ACT_STEP, 1, 1) && find(ACT_PAGE, 1));
+  d.bins = BINS_DUE;
+  hpDashDraw(d); save("routine-poubelles");
+  assert(hpDashHit(290, 10).action == ACT_BINS);
+  d.page = 1;
+  assert(hpDashDraw(d) == 1 && find(ACT_STEP, 2, 0)); save("routine-3e");
+  d.routine.columns.resize(1); d.page = 0; d.live = false; d.bins = BINS_NONE;
+  hpDashDraw(d); save("routine-seul");
+
+  d.tab = dash::MORE;
+  hpDashDraw(d); save("plus");
+  assert(find(ACT_PAIR, 0) && find(ACT_INFO, 0) && find(ACT_OFF, 0) && find(ACT_TAB, dash::WEATHER));
+  d.satellite = true;
+  hpDashDraw(d); save("plus-satellite");
+  assert(!find(ACT_PAIR, 0) && find(ACT_OFF, 0));
+  d.tab = dash::WEATHER;
+  hpDashDraw(d); save("meteo-jours");
+  const std::string before = hpDashSignature(d);
+  d.weather.next_tmax = 13;
+  assert(hpDashSignature(d) != before);
+
+  hpSetNight(true);
+  d = HpDash();
+  d.minute = 21 * 60 + 30; d.day = 1; d.month = 12; d.weekday = 2; d.agenda = {today, tomorrow};
+  d.bins = BINS_DUE; d.binsWhen = "Ce soir"; d.binsNames = "Tri";
+  hpDashDraw(d); save("nuit-accueil");
+  d.tab = dash::ROUTINE; d.live = true; d.routine.title = "Soir · Au lit 22:00";
+  d.routine.columns = {{"Léo", "a/s", "+6 min", 40, 0, {{"a", "Ranger", true, false}, {"b", "Douche", false, true}}, 0},
+                       {"Mia", "b/s", "-3 min", -20, 1, {{"a", "Ranger", false, true}}, 0}};
+  hpDashDraw(d); save("nuit-routine-onglet");
+  hpSetNight(false);
+}
+#endif
+
 int main(int argc, char** argv) {
   if (argc > 1) out = argv[1];
   testState();
@@ -217,40 +346,14 @@ int main(int argc, char** argv) {
   assert(textWidth("a\xF0\x9F\x98\x80", hp_font_medium) == textWidth("a", hp_font_medium));
   assert(textWidth("00:00", hp_font_clock) == textWidth("19:47", hp_font_clock) && textWidth("00:00", hp_font_clock) <= 160);
   assert(!hpIsNight(-1) && hpIsNight(6 * 60 + 59) && !hpIsNight(7 * 60) && !hpIsNight(19 * 60 + 59) && hpIsNight(20 * 60));
+#if HP_HAS_TOUCH && LCD_W > LCD_H
+  testDash();
+#else
   hpScreenIdle(homeAt(19 * 60 + 5, 27, 11, 5)); save("veille-renard");
   hpScreenIdle(homeAt(7 * 60 + 42, 28, 11, 6)); save("veille-lapin");
   assert(frame[0][0] == hpTheme().bg);
   hpScreenIdle(homeAt(-1, 0, 0, 0)); save("veille-sans-heure");
-  // Accueil complet (écrans en paysage) : date, météo, courses et poubelles à sortir.
-  {
-    HpHome h = homeAt(18 * 60 + 40, 1, 12, 2);
-    h.weather = true; h.sky = hpui::PARTLY; h.tmin = 4; h.tmax = 10; h.shopping = 7;
-    hpScreenIdle(h); save("accueil-complet");
-    assert(!hpBinsHit(250, 210));
-    h.bins = BINS_DUE; h.binsWhen = "Ce soir"; h.binsNames = "Tri + Ordures";
-    hpScreenIdle(h); save("accueil-poubelles");
-#if LCD_W > LCD_H
-    assert(hpBinsHit(240, 210) && hpBinsHit(300, 225) && !hpBinsHit(40, 210) && !hpBinsHit(240, 100));
-#else
-    assert(!hpBinsHit(240, 210));
 #endif
-    h.bins = BINS_DONE; hpScreenIdle(h); save("accueil-sorties");
-    h.shopping = 1; h.weather = false; h.bins = BINS_NONE; hpScreenIdle(h); save("accueil-simple");
-    hpSetNight(true);
-    h.minute = 21 * 60; h.shopping = 0; h.bins = BINS_DUE; h.binsWhen = "Ce soir"; h.binsNames = "Tri";
-    hpScreenIdle(h); save("nuit-accueil-poubelles");
-    hpSetNight(false);
-    hpui::RoutineView r;
-    r.name = "Mia"; r.target = "Départ"; r.target_minute = 8 * 60 + 5; r.slack = 6 * 60; r.mood = hpui::CONTENT;
-    hpScreenRoutine(7 * 60 + 30, r, BINS_DUE); save("routine-poubelles");
-#if LCD_W > LCD_H
-    assert(hpBinsHit(280, 18) && !hpBinsHit(100, 18));
-#endif
-    hpScreenRoutine(7 * 60 + 30, r, BINS_DONE); save("routine-sorties");
-    hpScreenRoutine(7 * 60 + 30, r); save("routine-sans-poubelles");
-    assert(!hpBinsHit(280, 18));  // pas de bouton : rien à toucher
-    r.name = "Alexandrine-Marguerite"; hpScreenRoutine(7 * 60 + 30, r, BINS_DUE); save("routine-long-nom");
-  }
   HpStatus s;
   s.sd = s.journal = true; s.ip = "192.168.1.42"; s.wifi = "Maison"; s.host = "homeplanner"; s.key = "ABCD2345";
   hpScreenInfo(s); save("infos");
@@ -263,13 +366,17 @@ int main(int argc, char** argv) {
   hpScreenInfo(s); save("satellite");
   s.satellite = false; s.host = "homeplanner"; s.ap = true;
   hpSetNight(true);
+#if !(HP_HAS_TOUCH && LCD_W > LCD_H)
   hpScreenIdle(homeAt(21 * 60 + 5, 27, 11, 5)); save("nuit-veille");
+#endif
   hpScreenPairing("ABCD2345"); save("nuit-appairage");
   s.ap = false; s.sd = true; s.ip = "192.168.1.42"; s.wifi = "Maison";
   hpScreenInfo(s); save("nuit-infos");
+#if !(HP_HAS_TOUCH && LCD_W > LCD_H)
   hpui::RoutineView v;
   v.name = "Mia"; v.target = "Au lit"; v.target_minute = 20 * 60 + 30; v.slack = 6 * 60; v.mood = hpui::BRAVO;
   hpScreenRoutine(20 * 60 + 12, v); save("nuit-routine");
+#endif
   hpSetNight(false);
 #if LCD_W > LCD_H
   assert(hpTapZone(hpui::INFO, false, 40, 210) == hpui::TAP_CODE);

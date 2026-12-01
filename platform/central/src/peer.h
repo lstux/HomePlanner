@@ -18,7 +18,8 @@ struct HpMirror {
   std::string family;                          // réglages du foyer (JSON)
   std::map<std::string, std::string> progress;  // cases cochées par membre, routine et jour
   std::string bins, shopping;                   // listes « bins » (poubelles sorties) et « shopping » (courses), en JSON
-  uint32_t binsRevision = 0;                   // révision de « bins » sur la centrale principale
+  std::map<std::string, std::string> events;    // listes « events0 » à « events7 » (agenda, écrans tactiles)
+  std::map<std::string, uint32_t> revisions;    // « type:id » → révision sur la centrale principale
   uint64_t sequence = 0;
   bool known = false;
   bool reachable = false;
@@ -37,11 +38,14 @@ bool hpPeerSkipSearch();
 // Un satellite qui a une carte SD y garde une copie du journal de la principale : voir hpPeerTick().
 void hpPeerReplicaStore(home::JournalStore* store);
 uint64_t hpReplicaSequence();
-// Modifie la liste « bins » sur la centrale principale (poubelle sortie) : change() reçoit le texte actuel et rend le nouveau.
-// Une écriture refusée par un conflit est reprise une fois avec les données à jour. Vrai si la principale a accepté.
-bool hpPeerListUpdate(const char* id, const std::function<std::string(const std::string&)>& change);
+// Modifie une donnée sur la centrale principale (liste « bins » ou « shopping », progression d'une routine) : change()
+// reçoit le texte actuel et rend le nouveau. Une écriture refusée par un conflit est reprise une fois avec les données à
+// jour. Vrai si la principale a accepté.
+bool hpPeerUpdate(const char* type, const char* id, const std::function<std::string(const std::string&)>& change);
 // Nom réseau de ce satellite (« home-xxxx »), identique d'un démarrage à l'autre.
 String hpPeerHostname();
+// Nom de ce satellite dans la maison (« Centrale xxxx »), celui que montre l'application.
+const String& hpPeerName();
 // Adresse de la principale (vide hors satellite).
 const String& hpPrimaryAddress();
 // Centrale neuve (rien d'enregistré) : cherche une principale sur le réseau, et si elle en trouve une, demande à la

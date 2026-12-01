@@ -18,21 +18,13 @@ void hpScreenInfo(const HpStatus& status);
 void hpScreenPairing(const char* key);
 // Poubelles à sortir : DUE (rappel en cours, un toucher les valide), DONE (sorties, un toucher annule pendant 1 minute).
 enum HpBins { BINS_NONE, BINS_DUE, BINS_DONE };
+// Les écrans en paysage tactiles remplacent accueil, routine et météo par le tableau de bord (screen_dash.h).
 // Ce que montre l'accueil. minute : minutes depuis minuit, -1 tant que l'heure est inconnue.
 struct HpHome {
-  int minute = -1, day = 0, month = 0, weekday = 0;  // weekday : 0 = dimanche
-  bool weather = false;                              // prévision du jour connue
-  hpui::Sky sky = hpui::CLOUD;
-  int tmin = 0, tmax = 0;
-  int shopping = -1;                                 // articles de courses à acheter ; -1 : inconnu
-  HpBins bins = BINS_NONE;
-  const char* binsWhen = "";                         // « Ce soir », « Ce matin »
-  const char* binsNames = "";                        // « Tri · Ordures ménagères »
+  int minute = -1, day = 0, month = 0;
 };
 void hpScreenIdle(const HpHome& home);
-void hpScreenRoutine(int minute, const hpui::RoutineView& view, HpBins bins = BINS_NONE);
-// Le bouton des poubelles est-il à cet endroit de l'écran affiché ? (écrans tactiles en paysage seulement)
-bool hpBinsHit(int x, int y);
+void hpScreenRoutine(int minute, const hpui::RoutineView& view);
 void hpScreenWeather(int minute, const hpui::Forecast& forecast);
 // Bouton touché sur l'écran des infos (écrans tactiles) ; mode : ce qui est affiché, ap : point d'accès.
 hpui::Tap hpTapZone(hpui::Mode mode, bool ap, int x, int y);
