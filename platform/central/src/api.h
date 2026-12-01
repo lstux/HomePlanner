@@ -2,6 +2,8 @@
 #pragma once
 #include <Arduino.h>
 #include <WebServer.h>
+#include <functional>
+#include <string>
 #include "home/sync_journal.h"
 
 #define HP_KEY_HEADER "X-HomePlanner-Key"
@@ -17,6 +19,8 @@ bool hpPairingOpen();
 size_t hpDeviceCount();
 void hpDevicesClear();
 void hpDevicesMaintain();
+// Modifie une liste partagée (« bins », « shopping »...) sur cette centrale ; change() rend le nouveau texte.
+bool hpListUpdate(const char* id, const std::function<std::string(const std::string&)>& change);
 
 // journal may point to nullptr when storage is unavailable.
 void hpApiRegister(WebServer& server, home::JournaledSyncCore*& journal);

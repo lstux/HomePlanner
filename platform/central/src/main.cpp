@@ -19,6 +19,7 @@
 #include <time.h>
 #include "api.h"
 #include "peer.h"
+#include "bins.h"
 #include "sd_journal_store.h"
 #include "home/journal_rotation.h"
 #include <esp_system.h>
@@ -37,6 +38,40 @@ String otaToken,hpHost; uint32_t bootButtonAt=0; bool bootWasDown=false;
 void maintainJournal(){if(!rotation||!rotation->compactionDue())return;uint32_t start=millis();if(rotation->compact())Serial.printf("[JOURNAL] compacted to gen %lu, %llu bytes in %lu ms\n",(unsigned long)rotation->generation(),(unsigned long long)journal->bytes(),(unsigned long)(millis()-start));else Serial.printf("[JOURNAL] compaction failed: %s\n",rotation->error().c_str());journalOk=journal->healthy();}
 // Routines en cours et ville de la météo, relues quand les données changent ou toutes les 5 s.
 std::vector<hpui::RoutineView> views; bool hasPlace=false; double placeLat=0,placeLon=0;
+// Poubelles (rappel de la veille ou du jour) et courses, sur les centrales tactiles ; « sortie » se valide d'un toucher
+// et reste annulable une minute.
+bool binsDirty=true;
+#if HP_HAS_TOUCH
+std::string binsJson,shoppingJson,binsMarkedNames; hpbins::Reminder binsDue; std::vector<std::string> binsMarked; uint32_t binsMarkedAt=0; bool binsMarkedOn=false; int shoppingCount=-1;
+constexpr uint32_t kBinsUndoMs=60000;
+std::string binsNames(const hpbins::Reminder& r){std::string out;for(const auto& item:r.items){std::string word=item.name.substr(0,item.name.find(' '));out+=(out.empty()?"":" + ")+word;}return out;}
+void refreshBins(const struct tm& t,const std::string& familyJson){
+  shoppingCount=hpbins::shoppingCount(shoppingJson);
+  binsDue=hpbins::reminder(familyJson,binsJson,t.tm_year+1900,t.tm_mon+1,t.tm_mday,t.tm_hour);
+  if(binsMarkedOn&&millis()-binsMarkedAt>=kBinsUndoMs)binsMarkedOn=false;
+}
+HpBins binsState(){return binsMarkedOn?BINS_DONE:binsDue.when!=hpbins::WHEN_NONE?BINS_DUE:BINS_NONE;}
+// Écrit « sorties » (ou l'annule) sur la principale, ou sur cette centrale si c'est elle.
+bool writeBins(const std::vector<std::string>& keys,bool out){
+  struct timeval tv;gettimeofday(&tv,nullptr);const uint64_t ms=static_cast<uint64_t>(tv.tv_sec)*1000+tv.tv_usec/1000;
+  const auto change=[&](const std::string& current){return hpbins::mark(current,keys,out,ms);};
+  return hpIsSatellite()?hpPeerListUpdate("bins",change):hpListUpdate("bins",change);
+}
+// Un toucher sur le bouton des poubelles : les valide, ou annule pendant la minute qui suit. Vrai si le toucher était pour lui.
+bool tapBins(){
+  const HpBins state=binsState();
+  if(state==BINS_NONE)return false;
+  if(state==BINS_DUE){
+    std::vector<std::string> keys;for(const auto& item:binsDue.items)keys.push_back(item.key);
+    if(writeBins(keys,true)){binsMarked=keys;binsMarkedNames=binsNames(binsDue);binsMarkedAt=millis();binsMarkedOn=true;Serial.println("[BINS] marked out");}
+    else Serial.println("[BINS] could not save");
+  }else{
+    if(writeBins(binsMarked,false)){binsMarkedOn=false;Serial.println("[BINS] undone");}
+    else Serial.println("[BINS] could not undo");
+  }
+  binsDirty=true;return true;
+}
+#endif
 void refreshLife(){
   static uint64_t sequence=UINT64_MAX; static uint32_t last=0; static hp::Config family; static std::string familyJson;
   const bool sat=hpIsSatellite();
@@ -45,8 +80,8 @@ void refreshLife(){
   const bool changed=current!=sequence;
   // Une donnée reçue (case cochée, ajout...) rallume l'écran ; la synchro sans changement n'écrit rien.
   if(changed&&sequence!=UINT64_MAX)screen.activity(millis());
-  if(!changed&&millis()-last<5000)return;
-  sequence=current;last=millis();
+  if(!changed&&!binsDirty&&millis()-last<5000)return;
+  sequence=current;last=millis();binsDirty=false;
   std::map<std::string,std::string> progress;
   const auto takeFamily=[&](const std::string& json){
     if(familyJson==json)return;
@@ -54,19 +89,34 @@ void refreshLife(){
     if(!hp::parseConfig(familyJson.c_str(),family))family=hp::Config();
     hasPlace=hpui::weatherPlace(familyJson.c_str(),placeLat,placeLon);
   };
-  if(sat){progress=hpMirror().progress;if(changed&&hpMirror().known)takeFamily(hpMirror().family);}
-  else for(const auto& item:journal->core().entities()){
+  if(sat){progress=hpMirror().progress;if(changed&&hpMirror().known)takeFamily(hpMirror().family);
+#if HP_HAS_TOUCH
+    binsJson=hpMirror().bins;shoppingJson=hpMirror().shopping;
+#endif
+  }
+  else{
+#if HP_HAS_TOUCH
+    binsJson.clear();shoppingJson.clear();
+#endif
+  for(const auto& item:journal->core().entities()){
     const home::Entity& e=item.second;
     if(e.deleted)continue;
     if(e.entity_type=="progress")progress[e.entity_id.c_str()]=e.payload.c_str();
     else if(changed&&e.entity_type=="config"&&e.entity_id=="family")takeFamily(e.payload.c_str());
-  }
+#if HP_HAS_TOUCH
+    else if(e.entity_type=="list"&&e.entity_id=="bins")binsJson=e.payload;
+    else if(e.entity_type=="list"&&e.entity_id=="shopping")shoppingJson=e.payload;
+#endif
+  }}
   views.clear();
   struct timeval tv;gettimeofday(&tv,nullptr);
   if(tv.tv_sec<=1700000000)return;
   struct tm t;localtime_r(&tv.tv_sec,&t);char date[12];strftime(date,sizeof(date),"%Y-%m-%d",&t);
   hpui::Moment now;now.date=date;now.weekday=t.tm_wday;now.minute=t.tm_hour*60+t.tm_min;now.ms=static_cast<int64_t>(tv.tv_sec)*1000+tv.tv_usec/1000;
   views=hpui::routineViews(family,progress,now);
+#if HP_HAS_TOUCH
+  refreshBins(t,familyJson);
+#endif
 }
 hpui::Mode screenMode(){return screen.mode(apMode||(!hpIsSatellite()&&(!sdOk||!journalOk)),millis(),!views.empty());}
 // Redessine seulement quand le contenu change.
@@ -87,6 +137,10 @@ void drawScreen(){
   if(mode==hpui::IDLE){
     next+=String("/")+minute+"/"+static_cast<int>(page);
     if(page==hpui::PAGE_ROUTINE){const hpui::RoutineView& v=views[index];next+=String("/")+v.name.c_str()+"/"+static_cast<int>(v.mood)+"/"+hpui::gaugeShort(v.slack).c_str()+(v.done?"d":"")+(v.passed?"p":"")+v.target.c_str()+v.target_minute;}
+#if HP_HAS_TOUCH
+    if(page!=hpui::PAGE_WEATHER)next+=String("/b")+static_cast<int>(binsState())+(binsMarkedOn?binsMarkedNames:binsNames(binsDue)).c_str();
+    if(page==hpui::PAGE_CLOCK){const hpui::Forecast& f=hpWeather();next+=String("/s")+shoppingCount+(f.known?String("w")+static_cast<int>(f.sky)+"/"+f.tmin+"/"+f.tmax:String(""));}
+#endif
     if(page==hpui::PAGE_WEATHER){const hpui::Forecast& f=hpWeather();next+=String("/")+static_cast<int>(f.sky)+"/"+f.tmin+"/"+f.tmax;}
   }
   else if(mode==hpui::PAIRING)next+=hpKey();
@@ -103,9 +157,22 @@ void drawScreen(){
   const bool wasOff=shown.startsWith("0")||!shown.length();
   shown=next;
   if(mode==hpui::OFF){lcdBacklight(0);return;}
-  if(mode==hpui::IDLE&&page==hpui::PAGE_ROUTINE)hpScreenRoutine(minute,views[index]);
+  HpBins bins=BINS_NONE;std::string binsWhen,binsList;
+#if HP_HAS_TOUCH
+  bins=binsState();binsList=binsMarkedOn?binsMarkedNames:binsNames(binsDue);binsWhen=binsDue.when==hpbins::WHEN_EVE?"Ce soir":"Ce matin";
+#endif
+  if(mode==hpui::IDLE&&page==hpui::PAGE_ROUTINE)hpScreenRoutine(minute,views[index],bins);
   else if(mode==hpui::IDLE&&page==hpui::PAGE_WEATHER)hpScreenWeather(minute,hpWeather());
-  else if(mode==hpui::IDLE)hpScreenIdle(minute,t.tm_mday,t.tm_mon+1);
+  else if(mode==hpui::IDLE){
+    HpHome home;home.minute=minute;home.day=t.tm_mday;home.month=t.tm_mon+1;home.weekday=t.tm_wday;
+    const hpui::Forecast& f=hpWeather();char today[12]="";if(timeKnown)strftime(today,sizeof(today),"%Y-%m-%d",&t);
+    home.weather=timeKnown&&f.known&&f.date==today;home.sky=f.sky;home.tmin=f.tmin;home.tmax=f.tmax;
+#if HP_HAS_TOUCH
+    home.shopping=shoppingCount;
+#endif
+    home.bins=bins;home.binsWhen=binsWhen.c_str();home.binsNames=binsList.c_str();
+    hpScreenIdle(home);
+  }
   else if(mode==hpui::PAIRING)hpScreenPairing(hpKey().c_str());
   else{HpStatus s;s.sd=sdOk;s.journal=journalOk;s.ap=apMode;s.ip=ip.c_str();s.wifi=ssid.c_str();s.host=hpHost.c_str();s.key=hpKey().c_str();s.satellite=hpIsSatellite();s.primary=hpPrimaryAddress().c_str();s.primaryOk=hpMirror().reachable;hpScreenInfo(s);}
   const int light=hpTheme().backlight;static int lit=-1;
@@ -137,7 +204,11 @@ void maintainWifi(){static uint32_t lostAt=0,lastRetry=0;uint32_t now=millis();i
 void handleButton(){bool down=digitalRead(HP_PIN_BUTTON)==LOW;if(down){if(!bootWasDown){bootWasDown=true;bootButtonAt=millis();}else if(millis()-bootButtonAt>=hpui::CLEAR_MS){Serial.println("[CFG] clearing Wi-Fi settings");hpConfigClear();hpConfigSave();delay(300);ESP.restart();}}else if(bootWasDown){bootWasDown=false;const uint32_t held=millis()-bootButtonAt;if(held>=hpui::PRESS_MIN_MS&&held<hpui::HOLD_MS&&hpPairingButton()){Serial.println("[PAIRING] button");drawScreen();return;}screen.release(held,millis());drawScreen();}}
 #if HP_HAS_TOUCH
 // Un toucher compte au relâchement ; un point marque l'endroit lu, pour vérifier la calibration.
-void handleTouch(){static uint32_t lastRead=0,lastDown=0;static bool down=false;static int x=0,y=0,rawA=0,rawB=0;if(millis()-lastRead<25)return;lastRead=millis();int nx,ny,na,nb;if(touchRead(nx,ny,na,nb)){down=true;lastDown=millis();x=nx;y=ny;rawA=na;rawB=nb;return;}if(!down||millis()-lastDown<80)return;down=false;const hpui::Mode mode=screenMode();screen.tap(hpTapZone(mode,apMode,x,y),millis());Serial.printf("[TOUCH] x=%d y=%d raw=%d,%d\n",x,y,rawA,rawB);drawScreen();if(screenMode()!=hpui::OFF)drawRect(x-3,y-3,7,7,hpTheme().accent);}
+void handleTouch(){static uint32_t lastRead=0,lastDown=0;static bool down=false;static int x=0,y=0,rawA=0,rawB=0;if(millis()-lastRead<25)return;lastRead=millis();int nx,ny,na,nb;if(touchRead(nx,ny,na,nb)){down=true;lastDown=millis();x=nx;y=ny;rawA=na;rawB=nb;return;}if(!down||millis()-lastDown<80)return;down=false;const hpui::Mode mode=screenMode();
+#if HP_HAS_TOUCH
+  if(mode==hpui::IDLE&&hpBinsHit(x,y)){screen.activity(millis());if(tapBins()){Serial.printf("[TOUCH] bins x=%d y=%d\n",x,y);refreshLife();drawScreen();return;}}
+#endif
+  screen.tap(hpTapZone(mode,apMode,x,y),millis());Serial.printf("[TOUCH] x=%d y=%d raw=%d,%d\n",x,y,rawA,rawB);drawScreen();if(screenMode()!=hpui::OFF)drawRect(x-3,y-3,7,7,hpTheme().accent);}
 #endif
 }
 // Carte puis journal. Plusieurs essais : au branchement, la carte met parfois du temps à répondre.

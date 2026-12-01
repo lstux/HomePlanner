@@ -62,7 +62,10 @@ void hpScreenPairing(const char* key) {
   line(292, "ou appuie sur BOOT", hp_font_small, t.muted);
 }
 
-void hpScreenIdle(int minute, int day, int month) {
+bool hpBinsHit(int, int) { return false; }
+
+void hpScreenIdle(const HpHome& home) {
+  const int minute = home.minute, day = home.day, month = home.month;
   const HpTheme& t = hpTheme();
   drawFill(t.bg);
   // Le renard et le lapin se relaient chaque minute.
@@ -78,7 +81,7 @@ void hpScreenIdle(int minute, int day, int month) {
   line(272, text, hp_font_medium, t.muted);
 }
 
-void hpScreenRoutine(int minute, const hpui::RoutineView& view) {
+void hpScreenRoutine(int minute, const hpui::RoutineView& view, HpBins) {
   const HpTheme& t = hpTheme();
   drawFill(t.bg);
   fit(2, view.name.c_str(), t.accent);

@@ -18,9 +18,60 @@ void button(int index, const char* label) {
   drawTextIn(x + 6, BUTTON_W - 12, BUTTON_Y + (BUTTON_H - hp_font_medium.height) / 2, label, hp_font_medium, t.text, t.button);
 }
 #endif
+// Bouton des poubelles de l'écran affiché (largeur 0 : aucun).
+struct { int x, y, w, h; } binsButton = {0, 0, 0, 0};
+
+// Pictogrammes dessinés en formes simples : la police n'a pas d'émojis.
+void drawWarn(int x, int y, uint16_t color, uint16_t bg) {  // triangle d'attention 24x21
+  for (int row = 0; row < 21; ++row) {
+    const int w = 2 + row * 22 / 20;
+    drawRect(x + 12 - w / 2, y + row, w, 1, color);
+  }
+  drawRect(x + 11, y + 8, 3, 7, bg);
+  drawRect(x + 11, y + 16, 3, 3, bg);
+}
+void drawBin(int x, int y, uint16_t color, uint16_t bg) {  // poubelle 22x24
+  drawRect(x, y + 2, 22, 3, color);
+  drawRect(x + 7, y, 8, 3, color);
+  drawRound(x + 3, y + 6, 16, 18, 3, color, bg);
+  drawRect(x + 7, y + 10, 2, 10, bg);
+  drawRect(x + 13, y + 10, 2, 10, bg);
+}
+void drawTick(int x, int y, uint16_t color) {  // coche 24x18
+  for (int i = 0; i < 7; ++i) drawRect(x + i, y + 8 + i, 3, 3, color);
+  for (int i = 0; i < 14; ++i) drawRect(x + 6 + i, y + 14 - i, 3, 3, color);
+}
+// Bouton : à rappeler (orange, ⚠ + poubelle) ou sorties (vert, coche + poubelle). wide : avec un texte.
+void drawBinsButton(int x, int y, int w, int h, HpBins state, const char* label) {
+  const HpTheme& t = hpTheme();
+  const uint16_t color = state == BINS_DONE ? t.good : t.warn;
+  drawRound(x, y, w, h, 12, color, t.bg);
+  const int iy = y + (h - 24) / 2;
+  if (state == BINS_DONE) drawTick(x + 8, iy + 3, t.bg);
+  else drawWarn(x + 8, iy + 1, t.bg, color);
+  drawBin(x + 8 + 24 + 6, iy, t.bg, color);
+  if (*label) drawTextIn(x + 8 + 24 + 6 + 22 + 4, w - (8 + 24 + 6 + 22 + 4) - 4, y + (h - hp_font_medium.height) / 2, label, hp_font_medium, t.bg, color);
+  binsButton.x = x;
+  binsButton.y = y;
+  binsButton.w = w;
+  binsButton.h = h;
+}
+const char* const kDays[] = {"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."};
+const char* const kMonths[] = {"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."};
+const char* skyName(hpui::Sky sky) {
+  static const char* const names[] = {"Soleil", "Éclaircies", "Nuageux", "Brouillard", "Pluie", "Neige", "Orage"};
+  return names[sky];
+}
 }  // namespace
 
+bool hpBinsHit(int x, int y) {
+  constexpr int margin = 8;
+  return binsButton.w && x >= binsButton.x - margin && x < binsButton.x + binsButton.w + margin && y >= binsButton.y - margin &&
+         y < binsButton.y + binsButton.h + margin;
+}
+
 void hpScreenMessage(const char* title, const char* detail) {
+  binsButton.w = 0;
   const HpTheme& t = hpTheme();
   drawFill(t.bg);
   drawBadge(80, 120, 78, t.mascotDisc, img_fox_content);
@@ -30,6 +81,7 @@ void hpScreenMessage(const char* title, const char* detail) {
 }
 
 void hpScreenInfo(const HpStatus& s) {
+  binsButton.w = 0;
   const HpTheme& t = hpTheme();
   drawFill(t.bg);
   line(2, "HomePlanner", hp_font_medium, t.accent);
@@ -75,6 +127,7 @@ hpui::Tap hpTapZone(hpui::Mode mode, bool ap, int x, int y) {
 }
 
 void hpScreenPairing(const char* key) {
+  binsButton.w = 0;
   const HpTheme& t = hpTheme();
   drawFill(t.bg);
   line(8, "Appairage", hp_font_large, t.accent);
@@ -85,26 +138,49 @@ void hpScreenPairing(const char* key) {
   right(180, "sur BOOT", t.muted, hp_font_small);
 }
 
-void hpScreenIdle(int minute, int day, int month) {
+void hpScreenIdle(const HpHome& home) {
   const HpTheme& t = hpTheme();
+  binsButton.w = 0;
   drawFill(t.bg);
+  const int minute = home.minute;
   // Le renard et le lapin se relaient chaque minute.
-  drawBadge(80, 120, 78, t.mascotDisc, minute >= 0 && minute % 2 ? img_rabbit_content : img_fox_content);
+  drawBadge(80, 112, 72, t.mascotDisc, minute >= 0 && minute % 2 ? img_rabbit_content : img_fox_content);
   if (minute < 0) {
     right(102, "Home", t.text);
     return;
   }
-  char text[16];
+  char text[40];
+  snprintf(text, sizeof(text), "%s %d %s", kDays[home.weekday % 7], home.day, kMonths[(home.month + 11) % 12]);
+  right(8, text, t.accent, hp_font_medium);
   clockText(text, sizeof(text), minute);
-  drawTextIn(RIGHT, HALF, 76, text, hp_font_clock, t.text, t.bg);
-  snprintf(text, sizeof(text), "%02d/%02d", day, month);
-  right(136, text, t.muted, hp_font_medium);
+  drawTextIn(RIGHT, HALF, 40, text, hp_font_clock, t.text, t.bg);
+  int y = 92;
+  if (home.weather) {
+    snprintf(text, sizeof(text), "%s %d° / %d°", skyName(home.sky), home.tmin, home.tmax);
+    right(y, text, t.text, hp_font_medium);
+    y += 28;
+  }
+  if (home.shopping >= 0) {
+    if (home.shopping == 0) snprintf(text, sizeof(text), "Courses : aucune");
+    else snprintf(text, sizeof(text), home.shopping > 1 ? "Courses : %d articles" : "Courses : %d article", home.shopping);
+    right(y, text, home.shopping ? t.text : t.muted, hp_font_medium);
+  }
+  if (home.bins != BINS_NONE) {
+    if (*home.binsNames) right(148, home.binsNames, t.muted, hp_font_small);
+    drawBinsButton(RIGHT + 4, 190, HALF - 12, 44, home.bins, home.bins == BINS_DONE ? "Sorties" : home.binsWhen);
+  }
 }
 
-void hpScreenRoutine(int minute, const hpui::RoutineView& view) {
+void hpScreenRoutine(int minute, const hpui::RoutineView& view, HpBins bins) {
   const HpTheme& t = hpTheme();
+  binsButton.w = 0;
   drawFill(t.bg);
-  fit(2, view.name.c_str(), t.accent, hp_font_medium);
+  if (bins != BINS_NONE) {  // le prénom laisse la place au bouton des poubelles
+    drawFitIn(0, LCD_W - 88, 2, view.name.c_str(), t.accent, hp_font_medium);
+    drawBinsButton(LCD_W - 84, 2, 80, 34, bins, "");
+  } else {
+    fit(2, view.name.c_str(), t.accent, hp_font_medium);
+  }
   drawBadge(80, 104, 75, t.mascotDisc, mascot(minute % 2, view.mood));
   char text[16];
   clockText(text, sizeof(text), minute);
@@ -126,6 +202,7 @@ void hpScreenRoutine(int minute, const hpui::RoutineView& view) {
 
 void hpScreenWeather(int minute, const hpui::Forecast& forecast) {
   const HpTheme& t = hpTheme();
+  binsButton.w = 0;
   drawFill(t.bg);
   line(8, "Aujourd'hui", hp_font_medium, t.accent);
   drawBadge(80, 134, 74, t.skyDisc, skyIcon(forecast.sky));

@@ -6,6 +6,7 @@
 // sans carte SD ni appairage de téléphone. Téléphones et montre restent liés à la principale.
 #pragma once
 #include <Arduino.h>
+#include <functional>
 #include <map>
 #include <string>
 
@@ -15,6 +16,8 @@ enum HpPeerState { PEER_NONE, PEER_SEARCH, PEER_WAITING, PEER_SATELLITE };
 struct HpMirror {
   std::string family;                          // réglages du foyer (JSON)
   std::map<std::string, std::string> progress;  // cases cochées par membre, routine et jour
+  std::string bins, shopping;                   // listes « bins » (poubelles sorties) et « shopping » (courses), en JSON
+  uint32_t binsRevision = 0;                   // révision de « bins » sur la centrale principale
   uint64_t sequence = 0;
   bool known = false;
   bool reachable = false;
@@ -23,6 +26,9 @@ struct HpMirror {
 // À l'allumage : lit la mémoire de la centrale. Vrai si elle est déjà un satellite.
 bool hpPeerLoad();
 bool hpIsSatellite();
+// Modifie la liste « bins » sur la centrale principale (poubelle sortie) : change() reçoit le texte actuel et rend le nouveau.
+// Une écriture refusée par un conflit est reprise une fois avec les données à jour. Vrai si la principale a accepté.
+bool hpPeerListUpdate(const char* id, const std::function<std::string(const std::string&)>& change);
 // Nom réseau de ce satellite (« home-xxxx »), identique d'un démarrage à l'autre.
 String hpPeerHostname();
 // Adresse de la principale (vide hors satellite).
