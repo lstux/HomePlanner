@@ -1,5 +1,10 @@
 {
-  "kids": [],
+  "kids": [
+    "fox-wake",
+    "rabbit-wake",
+    "fox-eat",
+    "rabbit-eat"
+  ],
   "friends": [],
   "sk-fr": []
 }

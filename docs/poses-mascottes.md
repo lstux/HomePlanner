@@ -17,16 +17,24 @@ Elles ne s'affichent que quand tout va bien (début de routine, en avance ou à 
 
 6 poses × 2 personnages × 3 thèmes = **36 images**. Conseil : commencer par Kids (12 images), juger le résultat, puis faire Friends et Roadtrip.
 
-## Méthode (comme pour les planches)
+## Méthode : une conversation par personnage et par thème
 
-1. Joindre la planche des héros du thème (`docs/illustrations/` du dépôt Slovingo correspondant) **et** l'image `<who>-content.png` du thème (`img/mascots/`) : le visage et les couleurs doivent rester les mêmes.
-2. Coller le prompt commun ci-dessous, puis la ligne de la pose.
-3. Une image par demande, carrée, fond blanc uni. Relire : mêmes yeux, mêmes oreilles, mêmes couleurs.
-4. M'envoyer les PNG nommés `<thème>/<fox|rabbit>-<pose>.png` (ex. `kids/fox-teeth.png`) : je les détoure, les passe en WebP 480 et les liste dans `web/mascots/poses.json`.
+6 conversations ChatGPT (3 thèmes × renard ou hase), chacune avec ses 6 poses. La planche et l'image `content` ne sont jointes qu'une fois, au début de la conversation :
 
-## Prompt commun
+1. Ouvrir une conversation, y joindre la planche des héros du thème (`docs/illustrations/` du dépôt Slovingo correspondant) **et** l'image `<who>-content.png` du thème (`img/mascots/`), puis coller le **prompt d'ouverture** (ci-dessous) ;
+2. pour chaque pose, coller seulement la ligne de la pose (« Même personnage, nouvelle pose : … ») ;
+3. une image par demande, carrée, fond blanc uni. Relire : mêmes yeux, mêmes oreilles, mêmes couleurs ;
+4. m'envoyer les PNG, nommés `<thème>/<fox|rabbit>-<pose>.png` (ex. `kids/fox-teeth.png`) : je les détoure, les passe en WebP 480 et les liste dans `web/mascots/poses.json`.
 
-> Same character as the attached reference image, same face, fur colours, eye colour, proportions and clean cartoon style with a dark outline. Waist-up view, centred, the character fills most of the square frame, plain white background, no text, no letters, no frame, no shadow on the floor. Pose: {POSE}
+La page des prompts (artefact « Poses des mascottes de Home ») suit cet ordre, avec une case par pose.
+
+## Prompt d'ouverture (une fois par conversation)
+
+> The attached images are: image 1 = the character sheet of the course; image 2 = the current mascot picture of this character, in a neutral happy pose. I will ask for new poses of THIS character, one per message. Always draw EXACTLY the same character as in image 2: same face, fur colours, eye colour, proportions and clean cartoon style with a dark outline. Do not copy the layout of image 1. Every image: square 1:1 (1024x1024), waist-up, centred, the character filling most of the frame, plain pure white background (#FFFFFF), no shadow, no frame, no text, no letters, no numbers. Wait for my first pose.
+
+## Chaque pose (un message par image)
+
+> Same character. New pose: {POSE}. {TENUE}
 
 ## Personnages par thème
 
@@ -36,7 +44,7 @@ Elles ne s'affichent que quand tout va bien (début de routine, en avance ou à 
 | `friends` | renard roux, yeux bleus, sweat à capuche bleu, sac à dos jaune | hase tachetée gris-brun, raie blanche, T-shirt vert, sacoche jaune |
 | `sk-fr` | Gab, la quarantaine, quelques poils gris aux joues, sweat zippé bleu sur T-shirt blanc, sac à dos aux bretelles jaunes | Andrea adulte, T-shirt vert menthe, sacoche jaune |
 
-Pour les poses `bath`, `pyjama` et `sleep`, la tenue change (le pelage, le visage et les couleurs du pelage restent ceux du personnage).
+Pour `wake`, `eat` et `teeth`, la tenue habituelle reste (`TENUE` = « Keep the usual clothes. »). Pour `bath`, `pyjama` et `sleep`, elle change (`TENUE` = « Different outfit for this pose, but the face, the fur and the fur colours stay exactly the same. »).
 
 ## Les poses
 
