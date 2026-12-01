@@ -79,7 +79,8 @@ class HttpLog : public home::ByteLog {
   bool size(std::uint64_t& result) const override { result = sent_; return true; }
   bool readAt(std::uint64_t, void*, std::size_t) override { return false; }
   bool append(const void* data, std::size_t length) override {
-    if (http->sendContent(static_cast<const char*>(data), length) == 0 && length) return false;
+    if (!http->client().connected()) return false;  // le téléphone ou le satellite a coupé
+    http->sendContent(static_cast<const char*>(data), length);
     sent_ += length;
     return true;
   }
