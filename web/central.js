@@ -1,7 +1,7 @@
 // Liaison avec la centrale : adresse, appairage (code ou bouton), appareils connectés et planification de la synchro.
 import { syncOnce } from "./sync.js";
 import { pair, seenText } from "./pairing.js";
-import { canAct, roleText, deviceTitle, sortDevices } from "./rights.js";
+import { canAct, roleText, deviceTitle, sortDevices, isStale, centralDetail } from "./rights.js";
 
 const $ = (id) => document.getElementById(id);
 const read = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
@@ -114,11 +114,18 @@ export function initCentral(app, onChange) {
         card.append(text("p", `🖥️ La centrale « ${answer.join} » demande à rejoindre la maison. Tu peux aussi appuyer sur BOOT sur la centrale principale.`), wrap);
         return card;
       })()];
-      box.replaceChildren(...joinCard, ...sortDevices(answer.devices).map((d) => {
+      const primaryRow = !answer.central ? [] : [(() => {
+        const row = text("div", "", "row device");
+        const label = text("span", "");
+        label.append(text("strong", "🖥️ Centrale principale"), text("span", ` · ${centralDetail(answer.central)}`, "muted"));
+        row.append(label);
+        return row;
+      })()];
+      box.replaceChildren(...joinCard, ...primaryRow, ...sortDevices(answer.devices).map((d) => {
         const row = text("div", "", "row device");
         const label = text("span", "");
         label.append(text("strong", deviceTitle(d, app.config)),
-          text("span", ` · ${roleText(d)}${d.self ? " · cet appareil" : ""} · ${seenText(d.seen_s_ago)}`, "muted"));
+          text("span", ` · ${roleText(d)}${d.self ? " · cet appareil" : ""}${d.peer && centralDetail(d) ? ` · ${centralDetail(d)}` : ""} · ${isStale(d) ? "⚠️ " : ""}${seenText(d.seen_s_ago)}${isStale(d) ? " (retirée de la liste après 2 semaines)" : ""}`, isStale(d) ? "muted warn" : "muted"));
         label.style.flex = "1";
         const make = (title, onclick, kind = "secondary") => Object.assign(text("button", title, "button " + kind), { type: "button", onclick });
         const buttons = [];

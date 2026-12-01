@@ -8,6 +8,7 @@
 
 #include "api.h"
 #include "board.h"
+#include "version.h"
 
 namespace {
 constexpr char kPrimaryName[] = "homeplanner";  // nom réseau de la centrale principale
@@ -51,7 +52,11 @@ int call(const String& ip, const char* path, const char* method, const String& b
   http.setConnectTimeout(kTimeoutMs);
   http.setTimeout(kTimeoutMs);
   if (!http.begin(String("http://") + ip + path)) return -1;
-  if (key.length()) http.addHeader(HP_KEY_HEADER, key);
+  if (key.length()) {
+    http.addHeader(HP_KEY_HEADER, key);
+    http.addHeader("X-HP-Firmware", HP_FIRMWARE);
+    http.addHeader("X-HP-Board", HP_BOARD_ID);
+  }
   if (body.length()) http.addHeader("Content-Type", "application/json");
   const int code = strcmp(method, "GET") == 0 ? http.GET() : http.POST(body);
   if (code > 0) {

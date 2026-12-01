@@ -12,6 +12,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <functional>
 #include <string>
 #include <vector>
@@ -32,6 +33,8 @@ struct Device {
   bool peer = false;           // autre centrale de la maison (satellite) : lit les données, n'écrit pas
   uint32_t seen = 0;  // millis() de la dernière requête, valable si seenKnown
   bool seenKnown = false;
+  uint32_t epoch = 0, savedEpoch = 0;  // heure murale (s) de la dernière lecture d'une centrale ; 0 : inconnue
+  std::string ip, fw, board;           // d'une centrale, tels qu'annoncés ; gardés en mémoire seulement
 };
 
 enum Claim { CLAIM_OK, CLAIM_WAITING, CLAIM_EXPIRED, CLAIM_REFUSED, CLAIM_LOCKED, CLAIM_FULL };
@@ -73,7 +76,7 @@ class Registry {
     std::string out;
     for (const Device& d : devices_)
       out += d.id + "\t" + d.name + "\t" + d.token + "\t" + d.member + "\t" + std::to_string(d.kind) + "\t" +
-             (d.admin ? "a" : "") + (d.ok ? "o" : "") + (d.peer ? "p" : "") + "\n";
+             (d.admin ? "a" : "") + (d.ok ? "o" : "") + (d.peer ? "p" : "") + "\t" + std::to_string(d.epoch) + "\n";
     return out;
   }
   void load(const std::string& text) {
@@ -103,6 +106,7 @@ class Registry {
         d.admin = field[5].find('a') != std::string::npos;
         d.peer = field[5].find('p') != std::string::npos;
         d.ok = d.admin || d.peer || field[5].find('o') != std::string::npos;
+        if (field.size() >= 7) d.epoch = d.savedEpoch = static_cast<uint32_t>(strtoul(field[6].c_str(), nullptr, 10));
       } else {
         legacy = true;
       }
@@ -115,6 +119,38 @@ class Registry {
   const std::vector<Device>& devices() const { return devices_; }
   void clear() { devices_.clear(); }
 
+  // Heure murale en secondes (0 tant que l'horloge n'est pas à l'heure) : sert à dater la dernière lecture des centrales.
+  void setClock(uint32_t epoch) { clock_ = epoch; }
+  // Une centrale annonce son adresse et son firmware (en mémoire seulement).
+  void setInfo(const std::string& token, const std::string& ip, const std::string& fw, const std::string& board) {
+    for (Device& d : devices_)
+      if (d.token == token && d.peer) {
+        d.ip = ip.substr(0, 40);
+        d.fw = fw.substr(0, 32);
+        d.board = board.substr(0, 24);
+      }
+  }
+  // Vrai (une fois) quand des dates de centrales sont à écrire ; l'écriture est limitée à une par demi-heure et par centrale.
+  bool takeDirty() {
+    if (!dirty_) return false;
+    dirty_ = false;
+    for (Device& d : devices_) d.savedEpoch = d.epoch;
+    return true;
+  }
+  // Retire les centrales non vues depuis maxAgeS secondes. Une centrale sans date reçoit celle d'aujourd'hui (délai de grâce).
+  size_t prune(uint32_t epoch, uint32_t maxAgeS) {
+    if (!epoch) return 0;
+    size_t removed = 0;
+    for (size_t i = 0; i < devices_.size();) {
+      Device& d = devices_[i];
+      if (!d.peer) { ++i; continue; }
+      if (!d.epoch) { d.epoch = epoch; dirty_ = true; ++i; continue; }
+      if (epoch > d.epoch && epoch - d.epoch > maxAgeS) { devices_.erase(devices_.begin() + i); ++removed; dirty_ = true; continue; }
+      ++i;
+    }
+    return removed;
+  }
+
   // Jeton valide ? Note l'heure de la requête.
   const Device* authorize(const std::string& token, uint32_t now) {
     if (token.size() < 8) return nullptr;
@@ -122,6 +158,10 @@ class Registry {
       if (d.token == token) {
         d.seen = now;
         d.seenKnown = true;
+        if (d.peer && clock_) {
+          d.epoch = clock_;
+          if (d.epoch - d.savedEpoch >= 1800 || d.epoch < d.savedEpoch) dirty_ = true;
+        }
         return &d;
       }
     return nullptr;
@@ -267,6 +307,7 @@ class Registry {
     d.token = random(16);
     d.seen = now;
     d.seenKnown = true;
+    d.epoch = d.savedEpoch = peer ? clock_ : 0;
     d.peer = peer;
     d.admin = d.ok = !peer && (asAdmin || !hasAdmin());  // le premier appareil de la maison est admin
     if (peer) d.ok = true;
@@ -285,7 +326,8 @@ class Registry {
   uint32_t since_ = 0, lockedAt_ = 0;
   std::string peerName_;
   uint32_t windowMs_ = WINDOW_MS;
-  bool open_ = false, approved_ = false, locked_ = false, asAdmin_ = false, peer_ = false;
+  bool open_ = false, approved_ = false, locked_ = false, asAdmin_ = false, peer_ = false, dirty_ = false;
+  uint32_t clock_ = 0;
   int bad_ = 0;
 };
 

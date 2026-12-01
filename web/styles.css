@@ -69,6 +69,7 @@ select, input[type=text], input[type=number], input[type=date], input[type=time]
 .step-text { flex: 1; }
 .step-text strong { display: block; font-size: 18px; }
 .step-text small, .muted { color: #5f726a; font-size: 13px; }
+.muted.warn { color: #b45309; }
 .check { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 3px solid #b9c9bb; display: grid; place-items: center; font-size: 24px; font-weight: 900; color: #fff; }
 .done .check { background: #3d8b5a; border-color: #3d8b5a; }
 .link { display: block; margin: 20px auto 0; border: 0; background: none; text-decoration: underline; color: #5f726a; padding: 8px; }

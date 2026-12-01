@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isAdultMe, canAct, choices, needsIdentity, roleText, deviceTitle, sortDevices } from "../rights.js";
+import { isAdultMe, canAct, choices, needsIdentity, roleText, deviceTitle, sortDevices, isStale, centralDetail } from "../rights.js";
 import { syncOnce } from "../sync.js";
 import { pair } from "../pairing.js";
 
@@ -91,4 +91,14 @@ test("appairage : demande d'administration par le bouton", async () => {
   seen.length = 0;
   await pair(request, { name: "Tel", wait: async () => {} });
   assert.deepEqual(seen[0], ["/api/v1/pairing/request", { name: "Tel" }]);
+});
+
+test("centrales : détails lisibles et alerte après 24 h", () => {
+  assert.equal(centralDetail({ board: "lilygo-t-hmi", firmware: "0.12.1-prototype", ip: "192.168.1.42" }), "lilygo-t-hmi · v0.12.1 · 192.168.1.42");
+  assert.equal(centralDetail({ board: "waveshare-c6" }), "waveshare-c6");
+  assert.equal(centralDetail({ firmware: "", ip: "" }), "");
+  assert.equal(isStale({ peer: true, seen_s_ago: 86401 }), true);
+  assert.equal(isStale({ peer: true, seen_s_ago: 86400 }), false);
+  assert.equal(isStale({ peer: true, seen_s_ago: null }), false);
+  assert.equal(isStale({ peer: false, seen_s_ago: 999999 }), false);
 });
