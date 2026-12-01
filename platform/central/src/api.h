@@ -19,6 +19,8 @@ bool hpPairingOpen();
 size_t hpDeviceCount();
 void hpDevicesClear();
 void hpDevicesMaintain();
+// La clé est-elle celle d'un téléphone admin de cette centrale (principale) ?
+bool hpAdminKey(const char* key);
 // Modifie une liste partagée (« bins », « shopping »...) sur cette centrale ; change() rend le nouveau texte.
 bool hpListUpdate(const char* id, const std::function<std::string(const std::string&)>& change);
 

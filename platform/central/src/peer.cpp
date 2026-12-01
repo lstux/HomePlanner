@@ -164,6 +164,17 @@ void readPrimary() {
 }
 }  // namespace
 
+bool hpPeerAdminCheck(const char* phoneKey) {
+  if (state != PEER_SATELLITE || !phoneKey || !*phoneKey) return false;
+  String answer;
+  if (call(address, "/api/v1/devices", "GET", "", answer, phoneKey) != 200) return false;
+  DynamicJsonDocument doc(answer.length() + 1024);
+  if (deserializeJson(doc, answer)) return false;
+  for (JsonObject d : doc["devices"].as<JsonArray>())
+    if (d["self"] | false) return (d["admin"] | false) && !(d["peer"] | false);
+  return false;
+}
+
 bool hpPeerListUpdate(const char* id, const std::function<std::string(const std::string&)>& change) {
   if (state != PEER_SATELLITE || strcmp(id, "bins") || !mirror.known) return false;
   static uint32_t counter = 0;
