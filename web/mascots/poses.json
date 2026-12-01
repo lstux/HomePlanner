@@ -1,0 +1,31 @@
+{
+  "kids": [
+    "fox-wake",
+    "fox-eat",
+    "fox-teeth",
+    "fox-bath",
+    "fox-pyjama",
+    "fox-sleep",
+    "rabbit-wake",
+    "rabbit-eat",
+    "rabbit-teeth",
+    "rabbit-bath",
+    "rabbit-pyjama",
+    "rabbit-sleep"
+  ],
+  "friends": [
+    "fox-wake",
+    "fox-eat",
+    "fox-teeth",
+    "fox-bath",
+    "fox-pyjama",
+    "fox-sleep",
+    "rabbit-wake",
+    "rabbit-eat",
+    "rabbit-teeth",
+    "rabbit-bath",
+    "rabbit-pyjama",
+    "rabbit-sleep"
+  ],
+  "sk-fr": []
+}
