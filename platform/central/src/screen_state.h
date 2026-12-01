@@ -35,6 +35,18 @@ class ScreenState {
     info_ = !info_;
     since_ = now;
   }
+  // Écrans tactiles : extinction par plages horaires au lieu de la veille après 15 minutes. off : on est dans une
+  // plage ; delay : durée sans toucher avant de (r)éteindre. Hors plage, l'écran reste allumé.
+  void schedule(bool off, uint32_t delay) {
+    scheduled_ = true;
+    window_ = off;
+    delay_ = delay;
+  }
+  // Rallume, même après une extinction demandée à la main (une routine commence).
+  void wake(uint32_t now) {
+    off_ = false;
+    activity(now);
+  }
   // Quelque chose s'est passé (appui, donnée reçue, appairage) : sort de veille et relance le délai.
   // Rend vrai si l'écran était en veille. L'extinction demandée à la main n'est pas concernée.
   bool activity(uint32_t now) {
@@ -55,6 +67,7 @@ class ScreenState {
     if (off_) return OFF;
     // La veille reste acquise jusqu'à une activité (même après le débordement de millis()).
     if (fault || routine) asleep_ = false;
+    else if (scheduled_) asleep_ = window_ && (asleep_ || now - active_ >= delay_);
     else if (now - active_ >= SLEEP_MS) asleep_ = true;
     if (asleep_) return OFF;
     if (fault) return FAULT;
@@ -63,6 +76,8 @@ class ScreenState {
 
  private:
   bool off_ = false, info_ = false, pairing_ = false, asleep_ = false;
+  bool scheduled_ = false, window_ = false;
+  uint32_t delay_ = 0;
   uint32_t since_ = 0, pairingSince_ = 0, client_ = 0, active_ = 0;
 };
 

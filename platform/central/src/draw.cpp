@@ -154,3 +154,24 @@ void drawImage(int x, int y, const HpImage& image, const HpDisc& back) {
     lcdBlit(x, y + top, image.w, rows, slice);
   }
 }
+
+void drawMask(int x, int y, const HpImage& image, uint16_t color, uint16_t bg) {
+  if (x < 0 || y < 0 || x + image.w > LCD_W || y + image.h > LCD_H) return;
+  size_t at = 0;
+  int run = 0;
+  uint8_t index = 0;
+  for (int top = 0; top < image.h; top += HP_SLICE) {
+    const int rows = image.h - top < HP_SLICE ? image.h - top : HP_SLICE;
+    for (int i = 0; i < image.w * rows; ++i) {
+      if (!run) {
+        if (at + 1 >= image.size) return;
+        run = image.data[at];
+        index = image.data[at + 1];
+        at += 2;
+      }
+      slice[i] = mix(color, bg, image.alpha[index]);
+      --run;
+    }
+    lcdBlit(x, y + top, image.w, rows, slice);
+  }
+}

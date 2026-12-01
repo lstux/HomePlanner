@@ -2,6 +2,7 @@
 import { syncOnce } from "./sync.js";
 import { pair, seenText } from "./pairing.js";
 import { canAct, roleText, deviceTitle, sortDevices, isStale, centralDetail } from "./rights.js";
+import { DELAYS, MAX_WINDOWS, defaultWindow, hasDashboard, screenKey, screenSettings, delayLabel, windowProblem } from "./screens.js";
 import { latestFirmware, newerVersion, versionLabel, sendFirmware, waitForVersion } from "./ota.js";
 
 const $ = (id) => document.getElementById(id);
@@ -92,6 +93,46 @@ export function initCentral(app, onChange) {
   }
 
   const text = (tag, content, className) => Object.assign(document.createElement(tag), { textContent: content, className: className || "" });
+  // Réglages de l'écran d'une centrale tactile : enregistrés dès qu'on les change, envoyés à la fermeture des réglages.
+  function screenEditor(id) {
+    const box = text("details", "", "screen-settings");
+    box.append(text("summary", "Écran : extinction"));
+    const body = text("div", "");
+    box.append(body);
+    const render = () => {
+      const settings = screenSettings(app.config, id);
+      const save = () => app.setScreen(id, settings);
+      const redraw = () => { save(); render(); };
+      const delay = document.createElement("select");
+      const choices = DELAYS.includes(settings.delay) ? DELAYS : [...DELAYS, settings.delay].sort((a, b) => a - b);
+      delay.append(...choices.map((s) => new Option(delayLabel(s), s, false, s === settings.delay)));
+      delay.onchange = () => { settings.delay = Number(delay.value); save(); };
+      const delayField = text("label", "", "field");
+      delayField.append(text("span", "Délai sans toucher (retour à l'accueil ou à la routine, extinction pendant une plage)"), delay);
+      const rows = settings.off.map((w, i) => {
+        const row = text("div", "", "row screen-window");
+        const problem = text("p", windowProblem(w), "muted warn");
+        const time = (field, label) => {
+          const input = Object.assign(document.createElement("input"), { type: "time", value: w[field], ariaLabel: label });
+          input.onchange = () => { w[field] = input.value; problem.textContent = windowProblem(w); save(); };
+          return input;
+        };
+        const remove = Object.assign(text("button", "✕", "button secondary"), { type: "button", ariaLabel: "Retirer la plage", title: "Retirer la plage", onclick: () => { settings.off.splice(i, 1); redraw(); } });
+        row.append(text("span", "de"), time("from", "Début"), text("span", "à"), time("to", "Fin"), remove, problem);
+        return row;
+      });
+      const add = Object.assign(text("button", "+ Ajouter une plage", "button secondary"), { type: "button", onclick: () => { settings.off.push(defaultWindow()); redraw(); } });
+      add.hidden = settings.off.length >= MAX_WINDOWS;
+      body.replaceChildren(delayField,
+        text("p", settings.off.length
+          ? "Plages d'extinction : l'écran reste éteint, un toucher le rallume. Une routine, un appairage ou une panne passent devant."
+          : "Aucune plage : l'écran ne s'éteint jamais tout seul.", "muted"),
+        ...rows, add);
+    };
+    render();
+    return box;
+  }
+
   // Liste des appareils connectés : adultes et admins voient tout et traitent les demandes.
   async function devices() {
     const box = $("devices");
@@ -148,10 +189,12 @@ export function initCentral(app, onChange) {
         label.append(text("strong", "🖥️ Centrale principale"), text("span", ` · ${centralDetail(answer.central)}`, "muted"));
         row.append(label);
         const button = updateButton(answer.central, server, "Centrale principale");
-        if (!button) return row;
+        const screen = hasDashboard(answer.central.board) ? screenEditor(screenKey(null)) : null;
+        if (!button && !screen) return row;
         const card = text("div", "", "device-card"), wrap = text("div", "", "device-buttons");
-        wrap.append(button);
-        card.append(row, wrap);
+        card.append(row);
+        if (button) { wrap.append(button); card.append(wrap); }
+        if (screen) card.append(screen);
         return card;
       })()];
       box.replaceChildren(...joinCard, ...primaryRow, ...sortDevices(answer.devices).map((d) => {
@@ -182,6 +225,7 @@ export function initCentral(app, onChange) {
         row.append(label);
         const card = text("div", "", "device-card");
         card.append(row, wrap);
+        if (d.peer && hasDashboard(d.board)) card.append(screenEditor(screenKey(d)));
         return card;
       }));
     } catch (error) {

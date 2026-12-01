@@ -50,6 +50,9 @@ struct Forecast {
   std::string date;
   Sky sky = CLOUD;
   int tmin = 0, tmax = 0;
+  bool next = false;  // prévision du lendemain connue
+  Sky next_sky = CLOUD;
+  int next_tmin = 0, next_tmax = 0;
 };
 // Ville choisie dans l'application (réglages partagés) ; false si aucune.
 bool weatherPlace(const char* config_json, double& lat, double& lon);

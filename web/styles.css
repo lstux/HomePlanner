@@ -314,5 +314,11 @@ form.panel .row { flex-wrap: wrap; }
 .who-list { display: grid; gap: 8px; margin: 12px 0; }
 .who-choice { width: 100%; min-height: 46px; color: #20312d; font-size: 17px; }
 .device-card { border: 2px solid #e0e7de; border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
+.screen-settings summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.screen-window { gap: 6px; }
+.screen-window input[type=time] { width: auto; flex: 1; min-width: 0; padding: 8px 4px; }
+.screen-window .button { padding: 8px 12px; }
+.screen-window .warn { flex-basis: 100%; margin: 0; }
+.screen-window .warn:empty { display: none; }
 .device-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .device-buttons .button { padding: 6px 12px; font-size: 14px; min-height: 0; }

@@ -9,10 +9,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
-TEXT = [chr(c) for c in range(32, 127)] + list("°«»ÀÂÇÈÉÊËÎÏÔÙÛÜàâäçèéêëîïôöùûüÿŒœ’…")
+TEXT = [chr(c) for c in range(32, 127)] + list("°·‹›«»ÀÂÇÈÉÊËÎÏÔÙÛÜàâäçèéêëîïôöùûüÿŒœ’…")
 # nom, taille, graisse, caractères
-FONTS = [("small", 15, 700, TEXT), ("medium", 20, 800, TEXT), ("large", 28, 800, TEXT),
-         ("clock", 56, 800, list(" 0123456789:"))]
+FONTS = [("tiny", 12, 800, TEXT), ("small", 15, 700, TEXT), ("medium", 20, 800, TEXT), ("large", 28, 800, TEXT),
+         ("clock", 56, 800, list(" 0123456789:")), ("digits", 40, 900, list(" 0123456789:"))]
 
 
 def build(files, name, size, weight, chars):
@@ -28,7 +28,7 @@ def build(files, name, size, weight, chars):
         x0, y0, x1, y1 = boxes[c]
         advance = round(font.getlength(c))
         shift = 0
-        if name == "clock" and c.isdigit():
+        if name in ("clock", "digits") and c.isdigit():
             shift, advance = (digit - advance) // 2, digit
         w, h = (0, 0) if c == " " else (x1 - x0, y1 - y0)
         offset = len(bits)

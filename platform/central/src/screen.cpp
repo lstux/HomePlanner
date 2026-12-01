@@ -62,8 +62,6 @@ void hpScreenPairing(const char* key) {
   line(292, "ou appuie sur BOOT", hp_font_small, t.muted);
 }
 
-bool hpBinsHit(int, int) { return false; }
-
 void hpScreenIdle(const HpHome& home) {
   const int minute = home.minute, day = home.day, month = home.month;
   const HpTheme& t = hpTheme();
@@ -81,7 +79,7 @@ void hpScreenIdle(const HpHome& home) {
   line(272, text, hp_font_medium, t.muted);
 }
 
-void hpScreenRoutine(int minute, const hpui::RoutineView& view, HpBins) {
+void hpScreenRoutine(int minute, const hpui::RoutineView& view) {
   const HpTheme& t = hpTheme();
   drawFill(t.bg);
   fit(2, view.name.c_str(), t.accent);

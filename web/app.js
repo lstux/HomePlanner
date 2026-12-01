@@ -17,6 +17,7 @@ import { initAgenda } from "./agenda.js";
 import { localDate, persons, PALETTE, EVENT_LISTS } from "./events.js";
 import { activeMembers } from "./moments.js";
 import { $, el } from "./dom.js";
+import { withScreen } from "./screens.js";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const DAYS = ["Di", "Lu", "Ma", "Me", "Je", "Ve", "Sa"];
@@ -372,6 +373,16 @@ const central = initCentral({
   lists,
   meta,
   adult,
+  // Réglage d'écran d'une centrale : dans la configuration, et dans le brouillon des réglages ouverts.
+  setScreen(key, settings) {
+    if (!adult()) return;
+    const value = structuredClone(settings);
+    config = withScreen(config, key, value);
+    if (draft) draft = withScreen(draft, key, value);
+    meta.dirty = true;
+    saveAll();
+    central.soon();
+  },
   canApplyConfig: () => $("settings").hidden,
   identityChanged: () => onIdentity(),
   save: saveAll,
@@ -443,7 +454,7 @@ $("cancel-settings").onclick = () => { showMoment(); central.sync(); };
 $("add-member").onclick = () => { draft.members.push({ id: uid(), name: "" }); renderSettings(); };
 $("add-adult").onclick = () => { (draft.adults ||= []).push({ id: uid(), name: "" }); renderSettings(); };
 $("holidays").onchange = (e) => (draft.holidays = e.target.checked);
-$("reset-config").onclick = () => { if (confirm("Revenir aux routines par défaut ?")) { draft = { ...defaultConfig(), adults: draft.adults }; renderSettings(); } };
+$("reset-config").onclick = () => { if (confirm("Revenir aux routines par défaut ?")) { draft = { ...defaultConfig(), adults: draft.adults, screens: draft.screens }; renderSettings(); } };
 $("save-settings").onclick = () => {
   if (!adult()) return;
   draft.members.forEach((m, i) => (m.name = m.name.trim() || `Enfant ${i + 1}`));
