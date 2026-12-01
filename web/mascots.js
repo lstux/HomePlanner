@@ -1,3 +1,5 @@
+import { mascotUrl } from "./theme.js";
+
 // Interventions des mascottes, séparées de la logique des routines (ADR-009).
 const LINES = {
   welcome: [["fox", "content", "Coucou {name} ! On commence par : {next} ?"], ["rabbit", "content", "Salut {name} ! Première mission : {next}."]],
@@ -18,5 +20,5 @@ export const SPARE_IDEAS = ["construire en Lego 🧱", "jouer au train en bois �
 export function pickLine(situation, values, seed) {
   const list = LINES[situation] || LINES.ontime;
   const [who, mood, text] = list[Math.abs(seed) % list.length];
-  return { who, mood, image: `./mascots/${who}-${mood}.webp`, text: text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "") };
+  return { who, mood, image: mascotUrl(`${who}-${mood}`), text: text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "") };
 }

@@ -87,7 +87,7 @@
     <div class="side-a routine-a">
       <button id="weather-chip" class="weather-chip" type="button" hidden></button>
       <section id="bins-reminder" class="bins-reminder" hidden>
-        <img src="./mascots/rabbit-think.webp" alt="" width="64" height="64">
+        <img data-mascot="rabbit-think" src="./mascots/kids/rabbit-think.webp" alt="" width="64" height="64">
         <div><strong id="bins-title"></strong><small id="bins-note"></small>
           <div class="row"><button id="bins-out" class="button" type="button">C'est sorti ✓</button><button id="bins-dates" class="button secondary" type="button">Les dates</button></div></div>
       </section>
@@ -125,7 +125,7 @@
     <div class="side-b routine-b">
       <div class="progress"><div class="track"><div id="progress-bar"></div></div><span id="progress-text"></span></div>
       <p id="spare" class="spare" hidden></p>
-      <img id="duo" class="duo" src="./mascots/duo-walk.webp" alt="Le renard et le lapin en route" width="300" height="300" hidden>
+      <img id="duo" class="duo" data-mascot="duo-walk" src="./mascots/kids/duo-walk.webp" alt="Le renard et le lapin en route" width="300" height="300" hidden>
       <ol id="steps" class="steps"></ol>
       <button id="reset-day" class="link" type="button">Recommencer la routine</button>
       <p id="sync-state" class="sync-state" role="status" hidden></p>
@@ -225,6 +225,9 @@
       <h2>Moi</h2>
       <div id="me-card"></div>
       <div class="row"><button id="me-change" class="button secondary" type="button" hidden>Changer qui je suis</button></div>
+      <h3>Apparence de cet appareil</h3>
+      <p class="muted">Les mascottes et les couleurs, au choix sur chaque appareil.</p>
+      <div id="theme-list" class="theme-list"></div>
       <h3>Cet appareil et la centrale</h3>
       <p class="muted">Partage les réglages, les courses et la progression du jour avec la centrale. Le premier appareil connecté devient admin et prépare la liste du foyer ; les suivants choisissent qui ils sont, puis un adulte confirme.</p>
       <label class="field"><span>Adresse de la centrale (affichée sur son écran)</span><input id="server-url" type="url" placeholder="http://homeplanner.local"></label>
