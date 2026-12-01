@@ -102,7 +102,7 @@ std::string forecastUrl(double lat, double lon) {
   char url[220];
   snprintf(url, sizeof(url),
            "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
-           "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",
+           "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2",
            lat, lon);
   return url;
 }
@@ -120,6 +120,13 @@ bool parseForecast(const char* json, Forecast& out) {
   out.tmax = static_cast<int>(lround(daily["temperature_2m_max"][0].as<double>()));
   out.tmin = static_cast<int>(lround(daily["temperature_2m_min"][0].as<double>()));
   out.known = true;
+  out.next = daily["weather_code"][1].is<int>() && daily["temperature_2m_max"][1].is<double>() &&
+             daily["temperature_2m_min"][1].is<double>();
+  if (out.next) {
+    out.next_sky = skyOf(daily["weather_code"][1].as<int>());
+    out.next_tmax = static_cast<int>(lround(daily["temperature_2m_max"][1].as<double>()));
+    out.next_tmin = static_cast<int>(lround(daily["temperature_2m_min"][1].as<double>()));
+  }
   return true;
 }
 

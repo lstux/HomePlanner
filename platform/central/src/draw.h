@@ -30,7 +30,7 @@ struct HpFont {
   const uint8_t* bits;
   uint8_t height;
 };
-extern const HpFont hp_font_small, hp_font_medium, hp_font_large, hp_font_clock;  // clock : chiffres et « : »
+extern const HpFont hp_font_tiny, hp_font_small, hp_font_medium, hp_font_large, hp_font_clock, hp_font_digits;  // clock, digits : chiffres et « : »
 
 // Fond d'une image : un disque (bord lissé) sur la couleur de l'écran. radius 0 : pas de disque.
 struct HpDisc {
@@ -40,6 +40,8 @@ struct HpDisc {
 
 void drawRect(int x, int y, int w, int h, uint16_t color);
 void drawFill(uint16_t color);
+// Pictogramme : la forme (transparence) d'une image, peinte d'une seule couleur.
+void drawMask(int x, int y, const HpImage& image, uint16_t color, uint16_t bg);
 void drawRound(int x, int y, int w, int h, int radius, uint16_t color, uint16_t bg);
 void drawDisc(const HpDisc& disc);
 // Texte centré (UTF-8) ; les caractères absents de la police sont ignorés, le trop long est coupé.

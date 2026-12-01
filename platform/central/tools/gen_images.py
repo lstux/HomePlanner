@@ -97,6 +97,35 @@ def weather_icon(kind):
     return picture.resize((ICON, ICON), Image.LANCZOS)
 
 
+def tab_icon(kind):
+    """Pictogrammes des onglets (20 px), en blanc : la couleur est choisie à l'affichage."""
+    k, size, white = 4, 20, (255, 255, 255, 255)
+    picture = Image.new("RGBA", (size * k, size * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(picture)
+    p = lambda points: [(x * k, y * k) for x, y in points]
+    line = lambda points: d.line(p(points), fill=white, width=2 * k, joint="curve")
+    ring = lambda x0, y0, x1, y1: d.ellipse(p([(x0, y0), (x1, y1)]), outline=white, width=2 * k)
+    if kind == "home":
+        line([(2, 10), (10, 3), (18, 10)])
+        line([(5, 9), (5, 17), (15, 17), (15, 9)])
+    elif kind == "agenda":
+        d.rounded_rectangle(p([(2, 4), (18, 18)]), radius=2 * k, outline=white, width=2 * k)
+        line([(2, 9), (18, 9)])
+        line([(7, 2), (7, 5)])
+        line([(13, 2), (13, 5)])
+    elif kind == "check":
+        ring(2, 2, 18, 18)
+        line([(6, 10), (9, 13), (14, 7)])
+    elif kind == "cart":
+        line([(1, 3), (4, 3), (6, 13), (15, 13), (18, 6), (5, 6)])
+        ring(5, 15, 9, 19)
+        ring(12, 15, 16, 19)
+    else:
+        for x in (4, 10, 16):
+            d.ellipse(p([(x - 2, 8), (x + 2, 12)]), fill=white)
+    return picture.resize((size, size), Image.LANCZOS)
+
+
 def main():
     chunks, total = [], 0
     for name in NAMES:
@@ -108,9 +137,17 @@ def main():
         text, size = encode(f"sky-{kind}", weather_icon(kind))
         chunks.append(text)
         total += size
+    # Tableau de bord des écrans tactiles : mascottes et ciel en plus petit, pictogrammes des onglets.
+    small = [(f"{who}-small", Image.open(MASCOTS / f"{who}-content.webp").convert("RGBA").resize((96, 96), Image.LANCZOS)) for who in ("fox", "rabbit")]
+    small += [(f"mini-{kind}", weather_icon(kind).resize((32, 32), Image.LANCZOS)) for kind in SKIES]
+    small += [(f"tab-{kind}", tab_icon(kind)) for kind in ("home", "agenda", "check", "cart", "more")]
+    for name, picture in small:
+        text, size = encode(name, picture)
+        chunks.append(text)
+        total += size
     target = HERE.parent / "src" / "images.h"
     target.write_text("// Généré par tools/gen_images.py : ne pas modifier à la main.\n#pragma once\n#include \"draw.h\"\n\n" + "\n".join(chunks))
-    print(f"{len(NAMES) + len(SKIES)} images, {total} octets")
+    print(f"{len(NAMES) + len(SKIES) + len(small)} images, {total} octets")
 
 
 if __name__ == "__main__":
