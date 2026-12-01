@@ -8,6 +8,7 @@
 
 #include "home/sync_service.h"
 #include "board.h"
+#include "peer.h"
 #include "pairing.h"
 #include "version.h"
 
@@ -71,6 +72,23 @@ void writeBackup() {
   fwrite(text.data(), 1, text.size(), f);
   fclose(f);
 }
+
+// Journal en flux : writeCheckpoint() écrit tout l'état, on l'envoie au fil de l'eau (réponse sans taille annoncée).
+class HttpLog : public home::ByteLog {
+ public:
+  bool size(std::uint64_t& result) const override { result = sent_; return true; }
+  bool readAt(std::uint64_t, void*, std::size_t) override { return false; }
+  bool append(const void* data, std::size_t length) override {
+    if (http->sendContent(static_cast<const char*>(data), length) == 0 && length) return false;
+    sent_ += length;
+    return true;
+  }
+  bool truncate(std::uint64_t) override { return false; }
+  bool sync() override { return true; }
+
+ private:
+  std::uint64_t sent_ = 0;
+};
 
 void saveDevices() {
   Preferences prefs;
@@ -169,6 +187,37 @@ bool readString(JsonVariantConst value, size_t max, std::string& out) {
 // Réglages, contacts, lieux et droits restent aux adultes depuis un téléphone.
 bool peerMayWrite(const home::Command& c) {
   return c.entity_type == "progress" || (c.entity_type == "list" && c.entity_id == "bins");
+}
+
+// Copie du journal pour un satellite qui a une carte SD (ou un admin) : l'état entier, révisions et séquence comprises.
+void handleReplica() {
+  const hpair::Device* caller = authorized();
+  if (!caller) return;
+  if (!caller->peer && !caller->admin) {
+    sendError(403, "forbidden");
+    return;
+  }
+  if (!store || !*store || !(*store)->healthy()) {
+    sendError(503, "journal_unavailable");
+    return;
+  }
+  http->setContentLength(CONTENT_LENGTH_UNKNOWN);
+  http->send(200, "application/octet-stream", "");
+  HttpLog log;
+  std::uint64_t bytes = 0;
+  if (!(*store)->writeCheckpoint(log, bytes)) Serial.println("[REPLICA] stream interrupted");
+  http->sendContent("");
+}
+
+// Clé et appareils (le même texte que la copie sur la carte SD de la principale).
+void handleReplicaDevices() {
+  const hpair::Device* caller = authorized();
+  if (!caller) return;
+  if (!caller->peer && !caller->admin) {
+    sendError(403, "forbidden");
+    return;
+  }
+  http->send(200, "text/plain", hpair::makeBackup(key.c_str(), registry.dump()).c_str());
 }
 
 void handlePush() {
@@ -454,7 +503,7 @@ void hpKeyLoad() {
   registry.load(prefs.getString("devs", "").c_str());
   prefs.end();
   // Centrale neuve avec la carte SD d'une ancienne principale : on reprend sa clé et ses appareils.
-  if (registry.devices().empty()) {
+  if (registry.devices().empty() && !hpIsSatellite()) {
     std::string text;
     if (FILE* f = fopen(kBackupFile, "r")) {
       char buffer[256];
@@ -546,6 +595,8 @@ void hpApiRegister(WebServer& server, home::JournaledSyncCore*& journal) {
   server.on("/api/v1/pairing/request", HTTP_OPTIONS, handleOptions);
   server.on("/api/v1/pairing/claim", HTTP_POST, handlePairingClaim);
   server.on("/api/v1/pairing/claim", HTTP_OPTIONS, handleOptions);
+  server.on("/api/v1/replica", HTTP_GET, handleReplica);
+  server.on("/api/v1/replica/devices", HTTP_GET, handleReplicaDevices);
   server.on("/api/v1/devices", HTTP_GET, handleDevices);
   server.on("/api/v1/devices", HTTP_OPTIONS, handleOptions);
   server.on("/api/v1/devices/revoke", HTTP_POST, handleRevoke);

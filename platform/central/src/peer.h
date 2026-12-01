@@ -7,6 +7,7 @@
 #pragma once
 #include <Arduino.h>
 #include <functional>
+#include "home/journal_rotation.h"
 #include <map>
 #include <string>
 
@@ -33,6 +34,9 @@ bool hpPeerAdminCheck(const char* phoneKey);
 void hpPeerPromote();
 // Vrai une seule fois après hpPeerPromote() : pas de recherche de principale à ce démarrage.
 bool hpPeerSkipSearch();
+// Un satellite qui a une carte SD y garde une copie du journal de la principale : voir hpPeerTick().
+void hpPeerReplicaStore(home::JournalStore* store);
+uint64_t hpReplicaSequence();
 // Modifie la liste « bins » sur la centrale principale (poubelle sortie) : change() reçoit le texte actuel et rend le nouveau.
 // Une écriture refusée par un conflit est reprise une fois avec les données à jour. Vrai si la principale a accepté.
 bool hpPeerListUpdate(const char* id, const std::function<std::string(const std::string&)>& change);
