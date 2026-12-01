@@ -2,6 +2,7 @@
 import { syncOnce } from "./sync.js";
 import { pair, seenText } from "./pairing.js";
 import { canAct, roleText, deviceTitle, sortDevices, isStale, centralDetail } from "./rights.js";
+import { latestFirmware, newerVersion, versionLabel, sendFirmware, waitForVersion } from "./ota.js";
 
 const $ = (id) => document.getElementById(id);
 const read = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
@@ -114,12 +115,44 @@ export function initCentral(app, onChange) {
         card.append(text("p", `🖥️ La centrale « ${answer.join} » demande à rejoindre la maison. Tu peux aussi appuyer sur BOOT sur la centrale principale.`), wrap);
         return card;
       })()];
+      // Mise à jour : réservée aux admins, proposée quand le site publie un firmware plus récent pour la carte de la centrale.
+      const found = {};
+      if (me?.admin) {
+        const boards = [answer.central?.board, ...answer.devices.filter((d) => d.peer).map((d) => d.board)].filter(Boolean);
+        await Promise.all([...new Set(boards)].map(async (board) => { found[board] = await latestFirmware(board); }));
+      }
+      const upgrade = async (button, base, name, current, latest) => {
+        if (!confirm(`Mettre à jour « ${name} » de ${versionLabel(current)} à ${versionLabel(latest.version)} ?\nLa centrale redémarre (environ 30 secondes) et reste injoignable pendant ce temps.`)) return;
+        button.disabled = true;
+        try {
+          button.textContent = "Téléchargement…";
+          const blob = await (await fetch(latest.url, { cache: "no-store" })).blob();
+          if (blob.size < 100000) throw new Error("Firmware illisible sur le site.");
+          button.textContent = "Envoi à la centrale…";
+          await sendFirmware(base, key, blob);
+          button.textContent = "Redémarrage…";
+          const back = await waitForVersion(base, latest.version);
+          alert(back ? `« ${name} » est à jour (${versionLabel(latest.version)}).` : "La centrale ne répond pas encore avec la nouvelle version : attends une minute puis rouvre cet écran.");
+        } catch (error) { alert(error.message); }
+        devices();
+      };
+      const updateButton = (info, base, name) => {
+        const latest = found[info.board];
+        if (!me?.admin || !latest || !info.firmware || !newerVersion(latest.version, info.firmware)) return null;
+        const button = text("button", `Mettre à jour → ${versionLabel(latest.version)}`, "button primary");
+        return Object.assign(button, { type: "button", onclick: () => upgrade(button, base, name, info.firmware, latest) });
+      };
       const primaryRow = !answer.central ? [] : [(() => {
         const row = text("div", "", "row device");
         const label = text("span", "");
         label.append(text("strong", "🖥️ Centrale principale"), text("span", ` · ${centralDetail(answer.central)}`, "muted"));
         row.append(label);
-        return row;
+        const button = updateButton(answer.central, server, "Centrale principale");
+        if (!button) return row;
+        const card = text("div", "", "device-card"), wrap = text("div", "", "device-buttons");
+        wrap.append(button);
+        card.append(row, wrap);
+        return card;
       })()];
       box.replaceChildren(...joinCard, ...primaryRow, ...sortDevices(answer.devices).map((d) => {
         const row = text("div", "", "row device");
@@ -135,6 +168,8 @@ export function initCentral(app, onChange) {
         } else if (me?.admin && d.validated && !d.self && !d.peer) {
           buttons.push(make(d.admin ? "Retirer admin" : "Nommer admin", () => act("/api/v1/devices/admin", { id: d.id, admin: !d.admin })));
         }
+        const upgradeButton = d.peer && d.ip ? updateButton(d, `http://${d.ip}`, deviceTitle(d, app.config)) : null;
+        if (upgradeButton) buttons.push(upgradeButton);
         buttons.push(make("Déconnecter", async () => {
           if (!confirm(d.self ? "Déconnecter cet appareil de la centrale ? Il faudra l'appairer de nouveau." : `Déconnecter « ${deviceTitle(d, app.config)} » ? Il faudra l'appairer de nouveau.`)) return;
           try {

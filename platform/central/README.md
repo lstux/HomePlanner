@@ -67,7 +67,7 @@ Missing or damaged SD/journal storage no longer prevents Wi-Fi setup, HTTP diagn
 - `POST /api/v1/devices/revoke` `{"id"}` (token): remove a device (yourself; an admin any device; an adult only devices without adult rights)
 - `GET /api/v1/sync/snapshot` (device token; carries `me` — this device's identity and rights — and `pending`)
 - `POST /api/v1/sync/push` (device token; `config` and the `contacts`, `places`, `bins` lists need adult rights, otherwise the command's result is `forbidden`; 1 to 4 commands, entity types `config`, `progress` and `list` (ids `shopping`, `contacts`, `places`), payload string up to 12 KiB)
-- `POST /api/v1/ota` multipart field `firmware`, header `X-HomePlanner-OTA`
+- `POST /api/v1/ota` multipart field `firmware`, header `X-HomePlanner-OTA` (service token) or `X-HomePlanner-Key` of an admin phone. A satellite asks the primary whether the key belongs to an admin. The app (⚙️ → Appareils) offers « Mettre à jour » when the site publishes a newer `flash/<board>/firmware.bin`, uploads it to the primary or to a satellite's address, then waits for `/api/v1/health` to report the new version.
 - `GET /` or `/_cfg` setup portal (setup AP only)
 
 ## Pairing
@@ -95,6 +95,6 @@ The T-HMI (16 MB) has two 6.25 MiB application slots. The C6 4 MB layout has two
 - Contacts (names, phone numbers, places) travel over plain HTTP and are stored unencrypted on the SD card.
 - The SD journal is compacted automatically (docs/persistence-journal.md); `/api/v1/health` reports `journal_bytes` and `journal_generation`. Not yet tried on the board. Do not go back to 0.4.0 once a compaction has happened.
 - HTTP is unencrypted; OTA token transport is not suitable outside a trusted LAN.
-- No signed OTA manifest, anti-rollback, or post-boot health confirmation yet.
+- No signed OTA manifest, anti-rollback, or post-boot health confirmation yet (the ESP-IDF image check still rejects a corrupt file before the slot switch).
 - The portal currently accepts a manually entered SSID; it does not yet scan and list nearby networks.
 - Firmware build and physical validation are still required. Display offsets, colors, SD mounting, captive portal behavior, and OTA need checking on the actual board.

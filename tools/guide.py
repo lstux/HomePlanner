@@ -9,7 +9,7 @@ def test(i,t,d=""): return ("test",i,t,d)
 def code(*l): return "<pre><code>"+html.escape("\n".join(l))+"</code></pre>"
 
 sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flasher), puis la montre (à reflasher), l'agenda et le mode paysage. Tes coches sont gardées.",[
- do("pa0","Mettre à jour la centrale (0.13.0)","Page de flash, menu de ta centrale, « Erase device » décochée. Les appareils déjà appairés restent : le plus ancien devient admin, les autres choisissent qui ils sont (voir « Utilisateurs »). Les téléphones et la montre n\'ont pas à se réappairer."),
+ do("pa0","Mettre à jour la centrale (0.14.0)","Page de flash, menu de ta centrale, « Erase device » décochée. Les appareils déjà appairés restent : le plus ancien devient admin, les autres choisissent qui ils sont (voir « Utilisateurs »). Les téléphones et la montre n\'ont pas à se réappairer."),
  test("n1","Courses : groupes et vue Tout","Courses : écrire « Crémerie », « + Groupe », puis ajouter « Lait » et « Crème » dans ce groupe (menu à côté du champ). Créer un autre groupe, y mettre aussi « Crème ». Bouton « Tout » (à côté de « Par groupe ») : une seule ligne « Crème » avec les deux groupes ; la cocher coche les deux. Glisser ⠿ un article d'un groupe à l'autre ; ▲▼ sur un groupe ; ▾ pour replier."),
  test("n5","Plus de code adulte","Le code adulte n\'existe plus : les droits viennent de qui tu es (voir « Utilisateurs »). ⚙️ s\'ouvre pour tout le monde, mais un enfant ou un adulte non validé ne voit que « Moi » et « Plus »."),
  test("n2","Courses : modifier au tap","Taper sur le nom d'un article le modifie (Entrée ou taper ailleurs valide, rien ne se coche). Seul le rond à droite coche."),
@@ -37,6 +37,7 @@ sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flash
  test("th10","T-HMI : nouvel accueil","Écran d'accueil : date, heure, météo du jour (si une ville est choisie), « Courses : N articles ». Pas de défilement ; renard et lapin se relaient chaque minute. La nuit : thème sombre."),
  test("th11","Poubelles à sortir (T-HMI)","Régler une poubelle dans l'app pour demain (Poubelles), puis la veille après 18 h : un bouton orange « ⚠ 🗑 Ce soir » apparaît sur l'accueil et sur l'écran de routine. Le toucher : il passe au vert « ✓ Sorties » ; l'app (téléphone) la marque « sortie ✓ ». Retoucher dans la minute : annulé (retour à l'orange). Au bout d'une minute le bouton disparaît. Vérifier aussi sur la T-HMI satellite (elle écrit sur la C6) et sur une T-HMI seule (principale)."),
  test("th12","Droits d'un satellite","Depuis un satellite, seuls les cases des routines et les poubelles « sorties » passent ; tout autre changement (réglages, contacts...) est refusé par la principale (403 / forbidden)."),
+ test("th13","Mise à jour sans câble",f'Après la 0.14.0 (flashée une dernière fois en USB) : publier une version plus récente, puis ⚙️ → Appareils sur le téléphone admin : sous « Centrale principale » et sous chaque satellite, un bouton « Mettre à jour → x.y.z ». Le toucher : confirmer, « Téléchargement… », « Envoi… », « Redémarrage… » puis « est à jour ». Essayer aussi avec un téléphone non admin : pas de bouton. Si ça échoue, la centrale garde sa version (reflasher par USB sinon).'),
  test("th4","T-HMI : rejoindre la C6","Après le Wi-Fi de la T-HMI (réseau <code>HomePlanner-XXXX</code>), elle affiche « Recherche d\'une centrale… » puis « Je rejoins la maison ». Appuyer court sur BOOT de la C6 (ou ⚙️ → Appareils → « Valider » sur le téléphone admin). La T-HMI redémarre et son écran d\'infos dit « Satellite : relié » avec l\'adresse de la C6 ; puis elle montre les routines comme la C6 (jusqu\'à ~15 s)."),
  test("th5","T-HMI : suit la C6","Cocher une étape sur un téléphone ou sur la montre : elle change sur la C6 puis sur la T-HMI en ~20 s. La T-HMI n\'a pas besoin de carte SD ; téléphones et montre restent sur <code>homeplanner.local</code> (rien à réappairer)."),
  test("th6","Retirer un satellite","⚙️ → Appareils → « 🖥️ … » → Déconnecter : la T-HMI redémarre et redemande à rejoindre. Sans réponse pendant 10 min, elle reste seule (principale)."),
@@ -161,7 +162,7 @@ pending=[
  "Pas encore essayé sur le vrai matériel : T-HMI, satellites (0.12.0), liste des réseaux du portail (0.12.1), accueil et poubelles de la T-HMI (0.13.0), nouveaux écrans de la C6, appairage par bouton, échange de code de la montre, reprise de la carte SD.",
  "Synchro partagée entre foyers (PocketBase) : document de conception à écrire, d'abord agenda commun et anniversaires, puis messages et photos.",
  "Plus tard : avatars, rappels et import de l'agenda, notifications.",
- "Mise à jour du firmware par Wi-Fi depuis le téléphone admin (OTA) : à décider après tes retours sur la 0.11.0 (retour arrière automatique ?).",
+ "Mise à jour sans câble : pas de retour arrière automatique si le nouveau firmware démarre mal, pas de signature du firmware (réseau de la maison seulement). À revoir avant d'offrir des centrales.",
 ]
 # Sessions Claude qui ont touché au projet : y ajouter la sienne (titre, lien) si elle n'y est pas.
 sessions=[

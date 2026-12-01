@@ -26,6 +26,8 @@ struct HpMirror {
 // À l'allumage : lit la mémoire de la centrale. Vrai si elle est déjà un satellite.
 bool hpPeerLoad();
 bool hpIsSatellite();
+// Un téléphone muni de cette clé est-il admin de la maison ? Demandé à la principale (pour la mise à jour d'un satellite).
+bool hpPeerAdminCheck(const char* phoneKey);
 // Modifie la liste « bins » sur la centrale principale (poubelle sortie) : change() reçoit le texte actuel et rend le nouveau.
 // Une écriture refusée par un conflit est reprise une fois avec les données à jour. Vrai si la principale a accepté.
 bool hpPeerListUpdate(const char* id, const std::function<std::string(const std::string&)>& change);

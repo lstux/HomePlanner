@@ -478,6 +478,12 @@ bool hpListUpdate(const char* id, const std::function<std::string(const std::str
   return pushed.ok && !pushed.results.empty() && (pushed.results[0].status == home::ResultStatus::Applied || pushed.results[0].status == home::ResultStatus::Duplicate);
 }
 
+bool hpAdminKey(const char* key) {
+  if (!key || !*key) return false;
+  const hpair::Device* d = registry.authorize(key, millis());
+  return d && d->admin && !d->peer;
+}
+
 // Une fois par minute : écrit les dates de lecture des centrales (au plus toutes les 30 min chacune) et retire celles
 // qu'on n'a pas vues depuis deux semaines.
 void hpDevicesMaintain() {
