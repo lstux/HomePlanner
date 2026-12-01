@@ -16,6 +16,7 @@ bool hpPairingButton();
 bool hpPairingOpen();
 size_t hpDeviceCount();
 void hpDevicesClear();
+void hpDevicesMaintain();
 
 // journal may point to nullptr when storage is unavailable.
 void hpApiRegister(WebServer& server, home::JournaledSyncCore*& journal);

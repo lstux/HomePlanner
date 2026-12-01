@@ -2,10 +2,13 @@
 
 #include <ArduinoJson.h>
 #include <Preferences.h>
+#include <time.h>
 #include <vector>
 
 #include "home/sync_service.h"
+#include "board.h"
 #include "pairing.h"
+#include "version.h"
 
 namespace {
 
@@ -73,9 +76,19 @@ std::string randomText(size_t length) {
 }
 
 // Checks the device token and the storage; sends the error response itself.
+uint32_t wallClock() {
+  const time_t t = time(nullptr);
+  return t > 1700000000 ? static_cast<uint32_t>(t) : 0;
+}
+
 const hpair::Device* authorized() {
-  const hpair::Device* device = registry.authorize(http->header(HP_KEY_HEADER).c_str(), millis());
+  registry.setClock(wallClock());
+  const std::string token = http->header(HP_KEY_HEADER).c_str();
+  const hpair::Device* device = registry.authorize(token, millis());
   if (!device) sendError(401, "pairing_key_required");
+  else if (device->peer)
+    registry.setInfo(token, http->client().remoteIP().toString().c_str(), http->header("X-HP-Firmware").c_str(),
+                     http->header("X-HP-Board").c_str());
   caller = device;
   return device;
 }
@@ -281,8 +294,12 @@ void handlePairingClaim() {
 void handleDevices() {
   const hpair::Device* self = authorized();
   if (!self) return;
-  DynamicJsonDocument out(3584);
+  DynamicJsonDocument out(4608);
   out["ok"] = true;
+  JsonObject central = out.createNestedObject("central");  // cette centrale (la principale)
+  central["firmware"] = HP_FIRMWARE;
+  central["board"] = HP_BOARD_ID;
+  central["ip"] = http->client().localIP().toString();
   out["pending"] = hpair::isAdult(*self) ? registry.pending() : 0;
   out["join"] = hpair::isAdult(*self) ? registry.joining(millis()) : std::string();
   JsonArray list = out.createNestedArray("devices");
@@ -299,8 +316,15 @@ void handleDevices() {
     o["admin"] = d.admin;
     o["peer"] = d.peer;
     o["self"] = mine;
-    if (d.seenKnown) o["seen_s_ago"] = (now - d.seen) / 1000;
+    const uint32_t wall = wallClock();
+    if (d.peer && d.epoch && wall >= d.epoch) o["seen_s_ago"] = d.seenKnown ? (now - d.seen) / 1000 : wall - d.epoch;  // la date murale survit au redémarrage
+    else if (d.seenKnown) o["seen_s_ago"] = (now - d.seen) / 1000;
     else o["seen_s_ago"] = nullptr;
+    if (d.peer) {
+      o["ip"] = d.ip.c_str();
+      o["firmware"] = d.fw.c_str();
+      o["board"] = d.board.c_str();
+    }
   }
   sendJson(200, out);
 }
@@ -418,6 +442,14 @@ const String& hpKey() { return key; }
 bool hpPairingButton() { return registry.approve(millis()); }
 bool hpPairingOpen() { return registry.windowOpen(millis()); }
 size_t hpDeviceCount() { return registry.devices().size(); }
+// Une fois par minute : écrit les dates de lecture des centrales (au plus toutes les 30 min chacune) et retire celles
+// qu'on n'a pas vues depuis deux semaines.
+void hpDevicesMaintain() {
+  registry.setClock(wallClock());
+  registry.prune(wallClock(), 14UL * 86400UL);
+  if (registry.takeDirty()) saveDevices();
+}
+
 void hpDevicesClear() {
   registry.clear();
   saveDevices();

@@ -25,6 +25,13 @@ export function roleText(device) {
   if (!device.validated) return "En attente de validation";
   return device.kind === ADULT ? "Adulte" : "Enfant";
 }
+// Une centrale (pas un téléphone) non vue depuis plus de 24 h : signalée dans la liste.
+export const STALE_S = 86400;
+export const isStale = (device) => !!device.peer && typeof device.seen_s_ago === "number" && device.seen_s_ago > STALE_S;
+// Carte, firmware et adresse d'une centrale (ce qu'on sait d'elle), séparés par « · ».
+export function centralDetail(info) {
+  return [info?.board, info?.firmware && `v${String(info.firmware).replace(/-prototype$/, "")}`, info?.ip].filter(Boolean).join(" · ");
+}
 // Une ligne lisible pour la liste des appareils.
 export function deviceTitle(device, config) {
   if (device.peer) return `🖥️ ${device.name}`;

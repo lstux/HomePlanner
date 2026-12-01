@@ -154,6 +154,44 @@ int main() {
   assert(hq.refuseBy(boss2.id, 20001) == ACT_OK && !hq.windowOpen(20002) && hq.refuseBy(boss2.id, 20003) == ACT_UNKNOWN);
   assert(hq.refuseBy(sat.id, 20003) == ACT_FORBIDDEN);
   assert(hq.revokeBy(boss2.id, hq.devices()[1].id) == ACT_OK && hq.devices().size() == 1);
+  // Dates de lecture des centrales : écrites au plus une fois par demi-heure, nettoyage après deux semaines.
+  {
+    Registry r;
+    Device owner, p1, p2;
+    r.setClock(1800000000);
+    r.open("o", 1000);
+    r.approve(1000);
+    assert(r.claimButton("o", "Tel", 1000, makeRandom, owner) == CLAIM_OK);
+    r.open("p1", 2000, false, true, "Cuisine");
+    r.approve(2000);
+    assert(r.claimButton("p1", "Cuisine", 2000, makeRandom, p1) == CLAIM_OK);
+    r.open("p2", 3000, false, true, "Salon");
+    r.approve(3000);
+    assert(r.claimButton("p2", "Salon", 3000, makeRandom, p2) == CLAIM_OK);
+    assert(r.takeDirty() == false);
+    r.setClock(1800000000 + 600);
+    assert(r.authorize(p1.token, 5000) && !r.takeDirty());                // moins de 30 min : pas d'écriture
+    r.setClock(1800000000 + 2000);
+    assert(r.authorize(p1.token, 6000) && r.takeDirty() && !r.takeDirty());
+    r.setInfo(p1.token, "192.168.1.42", "0.12.1", "lilygo-t-hmi");
+    r.setInfo(owner.token, "10.0.0.1", "x", "y");                         // un téléphone n'a pas d'infos de centrale
+    for (const Device& d : r.devices()) {
+      if (d.id == p1.id) assert(d.ip == "192.168.1.42" && d.fw == "0.12.1" && d.epoch == 1800002000);
+      if (d.id == owner.id) assert(d.ip.empty());
+    }
+    Registry back;                                                          // la date survit à un redémarrage
+    back.load(r.dump());
+    for (const Device& d : back.devices()) if (d.id == p1.id) assert(d.epoch == 1800002000 && d.peer && d.ip.empty());
+    // Quinze jours plus tard : les deux centrales partent, le téléphone reste.
+    assert(back.prune(0, 14 * 86400) == 0);                                // horloge pas à l'heure : rien
+    assert(back.prune(1800000000 + 13 * 86400, 14 * 86400) == 0);
+    assert(back.prune(1800000000 + 15 * 86400, 14 * 86400) == 2 && back.devices().size() == 1);
+    assert(back.takeDirty());
+    Registry old;                                                           // ancien format, sans date : délai de grâce
+    old.load("abc123\tCuisine\ttoken1234567890\t\t0\tpo\n");
+    assert(old.devices()[0].epoch == 0 && old.prune(1900000000, 14 * 86400) == 0 && old.devices()[0].epoch == 1900000000);
+    assert(old.prune(1900000000 + 15 * 86400, 14 * 86400) == 1 && old.devices().empty());
+  }
   puts("pairing tests OK");
   return 0;
 }
