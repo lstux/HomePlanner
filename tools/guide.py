@@ -9,7 +9,7 @@ def test(i,t,d=""): return ("test",i,t,d)
 def code(*l): return "<pre><code>"+html.escape("\n".join(l))+"</code></pre>"
 
 sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flasher), puis la montre (à reflasher), l'agenda et le mode paysage. Tes coches sont gardées.",[
- do("pa0","Mettre à jour la centrale (0.12.0)","Page de flash, menu de ta centrale, « Erase device » décochée. Les appareils déjà appairés restent : le plus ancien devient admin, les autres choisissent qui ils sont (voir « Utilisateurs »). Les téléphones et la montre n\'ont pas à se réappairer."),
+ do("pa0","Mettre à jour la centrale (0.12.1)","Page de flash, menu de ta centrale, « Erase device » décochée. Les appareils déjà appairés restent : le plus ancien devient admin, les autres choisissent qui ils sont (voir « Utilisateurs »). Les téléphones et la montre n\'ont pas à se réappairer."),
  test("n1","Courses : groupes et vue Tout","Courses : écrire « Crémerie », « + Groupe », puis ajouter « Lait » et « Crème » dans ce groupe (menu à côté du champ). Créer un autre groupe, y mettre aussi « Crème ». Bouton « Tout » (à côté de « Par groupe ») : une seule ligne « Crème » avec les deux groupes ; la cocher coche les deux. Glisser ⠿ un article d'un groupe à l'autre ; ▲▼ sur un groupe ; ▾ pour replier."),
  test("n5","Plus de code adulte","Le code adulte n\'existe plus : les droits viennent de qui tu es (voir « Utilisateurs »). ⚙️ s\'ouvre pour tout le monde, mais un enfant ou un adulte non validé ne voit que « Moi » et « Plus »."),
  test("n2","Courses : modifier au tap","Taper sur le nom d'un article le modifie (Entrée ou taper ailleurs valide, rien ne se coche). Seul le rond à droite coche."),
@@ -31,6 +31,7 @@ sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flash
  do("th0","Garder la C6 allumée (et à jour)","La C6 reste la centrale principale : elle garde la carte SD, les appareils appairés et le nom <code>homeplanner.local</code>. La flasher en 0.12.0 d\'abord, sans « Erase device », avant la T-HMI."),
  do("th1","Flasher la T-HMI",f'Sur ordinateur : <a href="{O}flash/">page d\'installation</a> (menu « Centrale · LilyGo T-HMI »), avec une microSD en FAT32 dans la carte. Aucun port : tenir BOOT en branchant.'),
  test("th2","T-HMI : l\'image","Texte à l\'endroit, en paysage, rien de coupé ; renard et lapin aux bonnes couleurs, fond crème le jour. Sinon, une photo."),
+ test("th7","Portail Wi-Fi : liste des réseaux","Se connecter à <code>HomePlanner-XXXX</code> (mot de passe <code>homeplan1</code>), ouvrir <code>192.168.4.1</code>, « Rechercher les réseaux » : la liste apparaît (2-4 s) avec 🔒 pour les réseaux protégés ; toucher un réseau remplit le nom, saisir le mot de passe, enregistrer."),
  test("th4","T-HMI : rejoindre la C6","Après le Wi-Fi de la T-HMI (réseau <code>HomePlanner-XXXX</code>), elle affiche « Recherche d\'une centrale… » puis « Je rejoins la maison ». Appuyer court sur BOOT de la C6 (ou ⚙️ → Appareils → « Valider » sur le téléphone admin). La T-HMI redémarre et son écran d\'infos dit « Satellite : relié » avec l\'adresse de la C6 ; puis elle montre les routines comme la C6 (jusqu\'à ~15 s)."),
  test("th5","T-HMI : suit la C6","Cocher une étape sur un téléphone ou sur la montre : elle change sur la C6 puis sur la T-HMI en ~20 s. La T-HMI n\'a pas besoin de carte SD ; téléphones et montre restent sur <code>homeplanner.local</code> (rien à réappairer)."),
  test("th6","Retirer un satellite","⚙️ → Appareils → « 🖥️ … » → Déconnecter : la T-HMI redémarre et redemande à rejoindre. Sans réponse pendant 10 min, elle reste seule (principale)."),
@@ -151,7 +152,7 @@ pending=[
  "Fork T-Watch (lstux/T-Watch-2020) : fusionner la PR #23 (plantage Wi-Fi d'une montre neuve), puis reflasher la montre avec « Erase device ».",
  "Second appareil ESP32-S3 : référence à donner.",
  "Consommation de la C6 avec l'écran en veille : comparer au 177 mA d'avant.",
- "Pas encore essayé sur le vrai matériel : T-HMI, satellites (0.12.0), nouveaux écrans de la C6, appairage par bouton, échange de code de la montre, reprise de la carte SD.",
+ "Pas encore essayé sur le vrai matériel : T-HMI, satellites (0.12.0), liste des réseaux du portail (0.12.1), nouveaux écrans de la C6, appairage par bouton, échange de code de la montre, reprise de la carte SD.",
  "Synchro partagée entre foyers (PocketBase) : document de conception à écrire, d'abord agenda commun et anniversaires, puis messages et photos.",
  "Plus tard : avatars, rappels et import de l'agenda, notifications.",
  "Mise à jour du firmware par Wi-Fi depuis le téléphone admin (OTA) : à décider après tes retours sur la 0.11.0 (retour arrière automatique ?).",
