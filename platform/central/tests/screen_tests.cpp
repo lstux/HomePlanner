@@ -33,6 +33,12 @@ static void save(const char* name) {
   fclose(f);
 }
 
+static HpHome homeAt(int minute, int day, int month, int weekday) {
+  HpHome h;
+  h.minute = minute; h.day = day; h.month = month; h.weekday = weekday;
+  return h;
+}
+
 static void testState() {
   using namespace hpui;
   ScreenState s;
@@ -211,10 +217,40 @@ int main(int argc, char** argv) {
   assert(textWidth("a\xF0\x9F\x98\x80", hp_font_medium) == textWidth("a", hp_font_medium));
   assert(textWidth("00:00", hp_font_clock) == textWidth("19:47", hp_font_clock) && textWidth("00:00", hp_font_clock) <= 160);
   assert(!hpIsNight(-1) && hpIsNight(6 * 60 + 59) && !hpIsNight(7 * 60) && !hpIsNight(19 * 60 + 59) && hpIsNight(20 * 60));
-  hpScreenIdle(19 * 60 + 5, 27, 11); save("veille-renard");
-  hpScreenIdle(7 * 60 + 42, 28, 11); save("veille-lapin");
+  hpScreenIdle(homeAt(19 * 60 + 5, 27, 11, 5)); save("veille-renard");
+  hpScreenIdle(homeAt(7 * 60 + 42, 28, 11, 6)); save("veille-lapin");
   assert(frame[0][0] == hpTheme().bg);
-  hpScreenIdle(-1, 0, 0); save("veille-sans-heure");
+  hpScreenIdle(homeAt(-1, 0, 0, 0)); save("veille-sans-heure");
+  // Accueil complet (écrans en paysage) : date, météo, courses et poubelles à sortir.
+  {
+    HpHome h = homeAt(18 * 60 + 40, 1, 12, 2);
+    h.weather = true; h.sky = hpui::PARTLY; h.tmin = 4; h.tmax = 10; h.shopping = 7;
+    hpScreenIdle(h); save("accueil-complet");
+    assert(!hpBinsHit(250, 210));
+    h.bins = BINS_DUE; h.binsWhen = "Ce soir"; h.binsNames = "Tri + Ordures";
+    hpScreenIdle(h); save("accueil-poubelles");
+#if LCD_W > LCD_H
+    assert(hpBinsHit(240, 210) && hpBinsHit(300, 225) && !hpBinsHit(40, 210) && !hpBinsHit(240, 100));
+#else
+    assert(!hpBinsHit(240, 210));
+#endif
+    h.bins = BINS_DONE; hpScreenIdle(h); save("accueil-sorties");
+    h.shopping = 1; h.weather = false; h.bins = BINS_NONE; hpScreenIdle(h); save("accueil-simple");
+    hpSetNight(true);
+    h.minute = 21 * 60; h.shopping = 0; h.bins = BINS_DUE; h.binsWhen = "Ce soir"; h.binsNames = "Tri";
+    hpScreenIdle(h); save("nuit-accueil-poubelles");
+    hpSetNight(false);
+    hpui::RoutineView r;
+    r.name = "Mia"; r.target = "Départ"; r.target_minute = 8 * 60 + 5; r.slack = 6 * 60; r.mood = hpui::CONTENT;
+    hpScreenRoutine(7 * 60 + 30, r, BINS_DUE); save("routine-poubelles");
+#if LCD_W > LCD_H
+    assert(hpBinsHit(280, 18) && !hpBinsHit(100, 18));
+#endif
+    hpScreenRoutine(7 * 60 + 30, r, BINS_DONE); save("routine-sorties");
+    hpScreenRoutine(7 * 60 + 30, r); save("routine-sans-poubelles");
+    assert(!hpBinsHit(280, 18));  // pas de bouton : rien à toucher
+    r.name = "Alexandrine-Marguerite"; hpScreenRoutine(7 * 60 + 30, r, BINS_DUE); save("routine-long-nom");
+  }
   HpStatus s;
   s.sd = s.journal = true; s.ip = "192.168.1.42"; s.wifi = "Maison"; s.host = "homeplanner"; s.key = "ABCD2345";
   hpScreenInfo(s); save("infos");
@@ -227,7 +263,7 @@ int main(int argc, char** argv) {
   hpScreenInfo(s); save("satellite");
   s.satellite = false; s.host = "homeplanner"; s.ap = true;
   hpSetNight(true);
-  hpScreenIdle(21 * 60 + 5, 27, 11); save("nuit-veille");
+  hpScreenIdle(homeAt(21 * 60 + 5, 27, 11, 5)); save("nuit-veille");
   hpScreenPairing("ABCD2345"); save("nuit-appairage");
   s.ap = false; s.sd = true; s.ip = "192.168.1.42"; s.wifi = "Maison";
   hpScreenInfo(s); save("nuit-infos");

@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 #include <Preferences.h>
+#include <functional>
 #include <time.h>
 #include <vector>
 
@@ -125,7 +126,9 @@ void handleSnapshot() {
   const bool onlyTypes = http->hasArg("types");
   for (const auto& item : core.entities()) {
     const home::Entity& entity = item.second;
-    if (onlyTypes && types.indexOf(String(",") + entity.entity_type.c_str() + ",") < 0) continue;
+    // « types=config,progress,list:bins » : un type entier, ou une seule liste (« type:id »).
+    if (onlyTypes && types.indexOf(String(",") + entity.entity_type.c_str() + ",") < 0 &&
+        types.indexOf(String(",") + entity.entity_type.c_str() + ":" + entity.entity_id.c_str() + ",") < 0) continue;
     StaticJsonDocument<256> doc;  // strings are referenced, not copied
     doc["type"] = entity.entity_type.c_str();
     doc["id"] = entity.entity_id.c_str();
@@ -150,12 +153,14 @@ bool readString(JsonVariantConst value, size_t max, std::string& out) {
   return true;
 }
 
+// Une autre centrale de la maison (satellite) valide ce qui se fait depuis la pièce : cases des routines et poubelles sorties.
+// Réglages, contacts, lieux et droits restent aux adultes depuis un téléphone.
+bool peerMayWrite(const home::Command& c) {
+  return c.entity_type == "progress" || (c.entity_type == "list" && c.entity_id == "bins");
+}
+
 void handlePush() {
   if (!ready()) return;
-  if (caller->peer) {  // une autre centrale lit les données, elle n'en écrit pas
-    sendError(403, "peer_read_only");
-    return;
-  }
   const String body = http->arg("plain");
   if (!body.length() || body.length() > kMaxBody) {
     sendError(413, "invalid_or_oversized_body");
@@ -190,7 +195,7 @@ void handlePush() {
       return;
     }
     c.expected_revision = item["expected_revision"].as<uint32_t>();
-    forbidden.push_back(adultOnly(c) && !hpair::isAdult(*caller));
+    forbidden.push_back(caller->peer ? !peerMayWrite(c) : adultOnly(c) && !hpair::isAdult(*caller));
     if (!forbidden.back() && c.action == "create") ++creations;
     commands.push_back(c);
   }
@@ -442,6 +447,37 @@ const String& hpKey() { return key; }
 bool hpPairingButton() { return registry.approve(millis()); }
 bool hpPairingOpen() { return registry.windowOpen(millis()); }
 size_t hpDeviceCount() { return registry.devices().size(); }
+// Modifie une liste partagée depuis cette centrale (toucher sur l'écran d'une principale) : change() reçoit le texte
+// actuel (vide s'il n'existe pas) et rend le nouveau.
+bool hpListUpdate(const char* id, const std::function<std::string(const std::string&)>& change) {
+  if (!store || !*store || !(*store)->healthy()) return false;
+  std::string current;
+  uint32_t revision = 0;
+  for (const auto& item : (*store)->core().entities()) {
+    const home::Entity& e = item.second;
+    if (e.entity_type != "list" || e.entity_id != id) continue;
+    if (!e.deleted) {
+      current = e.payload;
+      revision = static_cast<uint32_t>(e.revision);
+    } else {
+      revision = static_cast<uint32_t>(e.revision);
+    }
+    break;
+  }
+  home::Command c;
+  static uint32_t counter = 0;
+  c.op_id = "local-" + std::to_string(millis()) + "-" + std::to_string(++counter);
+  c.entity_type = "list";
+  c.entity_id = id;
+  c.action = revision ? "set" : "create";
+  c.expected_revision = revision;
+  c.payload = change(current);
+  if (c.payload.size() > kMaxPayload) return false;
+  home::SyncService service(**store);
+  const auto pushed = service.push({c});
+  return pushed.ok && !pushed.results.empty() && (pushed.results[0].status == home::ResultStatus::Applied || pushed.results[0].status == home::ResultStatus::Duplicate);
+}
+
 // Une fois par minute : écrit les dates de lecture des centrales (au plus toutes les 30 min chacune) et retire celles
 // qu'on n'a pas vues depuis deux semaines.
 void hpDevicesMaintain() {

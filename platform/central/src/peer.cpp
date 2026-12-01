@@ -119,7 +119,7 @@ void pollRequest() {
 
 void readPrimary() {
   String answer;
-  const int code = call(address, "/api/v1/sync/snapshot?types=config,progress", "GET", "", answer, token);
+  const int code = call(address, "/api/v1/sync/snapshot?types=config,progress,list:bins,list:shopping", "GET", "", answer, token);
   if (code == 401) {  // retirée de la maison par un adulte : redevient une centrale neuve
     Serial.println("[PEER] removed from the household");
     hpPeerForget();
@@ -153,12 +153,49 @@ void readPrimary() {
     const char* payload = entity["payload"] | "";
     if (!strcmp(type, "config") && !strcmp(id, "family")) next.family = payload;
     else if (!strcmp(type, "progress")) next.progress[id] = payload;
+    else if (!strcmp(type, "list") && !strcmp(id, "bins")) {
+      next.bins = payload;
+      next.binsRevision = entity["revision"] | 0;
+    } else if (!strcmp(type, "list") && !strcmp(id, "shopping")) next.shopping = payload;
   }
   next.known = true;
   next.reachable = true;
   mirror = next;
 }
 }  // namespace
+
+bool hpPeerListUpdate(const char* id, const std::function<std::string(const std::string&)>& change) {
+  if (state != PEER_SATELLITE || strcmp(id, "bins") || !mirror.known) return false;
+  static uint32_t counter = 0;
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    const std::string payload = change(mirror.bins);
+    DynamicJsonDocument push(payload.size() + 512);
+    push["protocol_version"] = 1;
+    JsonObject command = push.createNestedArray("commands").createNestedObject();
+    char op[48];
+    snprintf(op, sizeof(op), "peer-%08lx-%lu", static_cast<unsigned long>(millis()), static_cast<unsigned long>(++counter));
+    command["op_id"] = op;
+    command["entity_type"] = "list";
+    command["entity_id"] = id;
+    command["action"] = mirror.binsRevision ? "set" : "create";
+    command["expected_revision"] = mirror.binsRevision;
+    command["payload"] = payload;
+    String request, answer;
+    serializeJson(push, request);
+    if (call(address, "/api/v1/sync/push", "POST", request, answer, token) != 200) return false;
+    DynamicJsonDocument reply(answer.length() + 512);
+    if (deserializeJson(reply, answer)) return false;
+    const char* status = reply["results"][0]["status"] | "";
+    if (!strcmp(status, "applied") || !strcmp(status, "duplicate")) {
+      mirror.bins = payload;
+      mirror.binsRevision = reply["results"][0]["entity_revision"] | mirror.binsRevision + 1;
+      return true;
+    }
+    if (strcmp(status, "conflict")) return false;
+    readPrimary();  // quelqu'un d'autre a modifié la liste entre-temps : on reprend sur ses données
+  }
+  return false;
+}
 
 bool hpPeerLoad() {
   Preferences prefs;

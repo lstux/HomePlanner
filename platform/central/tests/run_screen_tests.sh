@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 g++ -std=c++17 -Wall -Wextra -g -fsanitize=address,undefined -Isrc tests/pairing_tests.cpp -o /tmp/pairing_tests && /tmp/pairing_tests
+g++ -std=c++11 -Wall -Wextra -g -fsanitize=address,undefined -I"$1" -Isrc tests/bins_tests.cpp -o /tmp/bins_tests && /tmp/bins_tests
 for board in boards/*/; do
   name="$(basename "$board")"
   g++ -std=c++17 -Wall -Wextra -g -fsanitize=address,undefined -I"$1" -Isrc -I"$board" \
