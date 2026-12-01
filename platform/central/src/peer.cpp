@@ -8,6 +8,9 @@
 
 #include "api.h"
 #include "board.h"
+#include <stdio.h>
+#include <string>
+#include <vector>
 #include "version.h"
 
 namespace {
@@ -117,6 +120,85 @@ void pollRequest() {
   requestId = "";  // refusée, expirée ou perdue : on redemandera
 }
 
+
+// --- Copie du journal sur la carte SD d'un satellite (pour pouvoir le promouvoir sans déplacer la carte) ---
+home::JournalStore* replica = nullptr;
+uint64_t replicaSeq = 0, replicaTried = 0;
+uint32_t lastReplica = 0, lastReplicaDevices = 0;
+constexpr uint32_t kReplicaMs = 60000, kReplicaDevicesMs = 5 * 60000;
+
+// Reçoit le flux HTTP et l'ajoute au journal en cours d'écriture.
+class LogSink : public Stream {
+ public:
+  explicit LogSink(home::ByteLog& log) : log_(log) {}
+  size_t write(const uint8_t* data, size_t length) override {
+    if (!ok_ || !length) return length;
+    if (!log_.append(data, length)) ok_ = false;
+    return length;
+  }
+  size_t write(uint8_t byte) override { return write(&byte, 1); }
+  int available() override { return 0; }
+  int read() override { return -1; }
+  int peek() override { return -1; }
+  bool ok() const { return ok_; }
+
+ private:
+  home::ByteLog& log_;
+  bool ok_ = true;
+};
+
+// Télécharge l'état complet, le relit pour le vérifier, puis seulement le valide ; la génération précédente reste en secours.
+bool replicateJournal() {
+  std::vector<home::JournalFile> files;
+  if (!replica->list(files)) return false;
+  std::uint32_t top = 0, previous = 0;
+  for (size_t i = 0; i < files.size(); i++) {
+    if (files[i].generation >= top) {
+      previous = top;
+      top = files[i].generation;
+    } else if (files[i].generation > previous) previous = files[i].generation;
+  }
+  const std::uint32_t next = top + 1;
+  std::unique_ptr<home::ByteLog> log = replica->open(next);
+  if (!log) return false;
+  HTTPClient http;
+  http.setConnectTimeout(kTimeoutMs);
+  http.setTimeout(10000);
+  bool good = false;
+  if (http.begin(String("http://") + address + "/api/v1/replica")) {
+    http.addHeader(HP_KEY_HEADER, token);
+    if (http.GET() == 200) {
+      LogSink sink(*log);
+      const int got = http.writeToStream(&sink);
+      home::JournaledSyncCore check(*log);
+      good = got > 0 && sink.ok() && log->sync() && check.recover(true).ok && check.core().lastSequence() == mirror.sequence;
+    }
+    http.end();
+  }
+  log.reset();
+  if (!good || !replica->commit(next)) {
+    replica->remove(next);
+    return false;
+  }
+  for (size_t i = 0; i < files.size(); i++)
+    if (files[i].generation != top && files[i].generation != next) replica->remove(files[i].generation);  // ne garde que la précédente et la nouvelle
+  (void)previous;
+  replicaSeq = mirror.sequence;
+  Serial.printf("[REPLICA] generation %lu, sequence %llu\n", (unsigned long)next, (unsigned long long)replicaSeq);
+  return true;
+}
+
+// Clé et appareils : le même fichier que la principale garde sur sa carte, pour qu'une promotion retrouve les téléphones.
+void replicateDevices() {
+  String text;
+  if (call(address, "/api/v1/replica/devices", "GET", "", text, token) != 200 || !text.length()) return;
+  FILE* f = fopen("/sd/home/devices.tsv", "w");
+  if (!f) return;
+  const bool ok = fwrite(text.c_str(), 1, text.length(), f) == text.length();
+  fclose(f);
+  if (ok) Serial.println("[REPLICA] devices saved");
+}
+
 void readPrimary() {
   String answer;
   const int code = call(address, "/api/v1/sync/snapshot?types=config,progress,list:bins,list:shopping", "GET", "", answer, token);
@@ -223,6 +305,9 @@ bool hpPeerLoad() {
   return state == PEER_SATELLITE;
 }
 
+void hpPeerReplicaStore(home::JournalStore* store) { replica = store; }
+uint64_t hpReplicaSequence() { return replicaSeq; }
+
 bool hpIsSatellite() { return state == PEER_SATELLITE; }
 String hpPeerHostname() { return String("home-") + suffix(); }
 const String& hpPrimaryAddress() { return address; }
@@ -245,6 +330,26 @@ void hpPeerForget() {
   token = "";
   address = "";
   state = PEER_NONE;
+}
+
+void hpPeerPromote() {
+  hpPeerForget();
+  Preferences prefs;
+  prefs.begin("homeplanner", false);
+  prefs.putBool("nopeer", true);
+  prefs.end();
+  Serial.println("[PEER] promoted to primary, restarting");
+  delay(300);
+  ESP.restart();
+}
+
+bool hpPeerSkipSearch() {
+  Preferences prefs;
+  prefs.begin("homeplanner", false);
+  const bool skip = prefs.getBool("nopeer", false);
+  if (skip) prefs.remove("nopeer");
+  prefs.end();
+  return skip;
 }
 
 bool hpPeerSearch() {
@@ -288,5 +393,16 @@ void hpPeerTick(bool wifi) {
     if (lastRead && now - lastRead < kReadMs) return;
     lastRead = now ? now : 1;
     readPrimary();
+    if (replica && mirror.reachable && mirror.sequence) {
+      if (now - lastReplica >= kReplicaMs && mirror.sequence != replicaSeq && mirror.sequence != replicaTried) {
+        lastReplica = now;
+        replicaTried = mirror.sequence;  // pas de nouvel essai tant que rien ne change : on ne boucle pas sur un échec
+        replicateJournal();
+      }
+      if (now - lastReplicaDevices >= kReplicaDevicesMs) {
+        lastReplicaDevices = now;
+        replicateDevices();
+      }
+    }
   }
 }

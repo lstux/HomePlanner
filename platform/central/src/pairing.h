@@ -331,4 +331,16 @@ class Registry {
   int bad_ = 0;
 };
 
+// Copie de secours sur la carte SD : la clé d'appairage puis la liste des appareils. Une centrale qui remplace la
+// principale (carte SD déplacée) retrouve ainsi ses téléphones et sa montre sans réappairage.
+inline std::string makeBackup(const std::string& key, const std::string& devices) { return "key\t" + key + "\n" + devices; }
+inline bool splitBackup(const std::string& text, std::string& key, std::string& devices) {
+  if (text.compare(0, 4, "key\t") != 0) return false;
+  const size_t end = text.find('\n');
+  if (end == std::string::npos) return false;
+  key = text.substr(4, end - 4);
+  devices = text.substr(end + 1);
+  return true;
+}
+
 }  // namespace hpair

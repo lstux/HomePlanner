@@ -192,6 +192,26 @@ int main() {
     assert(old.devices()[0].epoch == 0 && old.prune(1900000000, 14 * 86400) == 0 && old.devices()[0].epoch == 1900000000);
     assert(old.prune(1900000000 + 15 * 86400, 14 * 86400) == 1 && old.devices().empty());
   }
+  // Copie de secours sur la carte SD : la clé et les appareils survivent au remplacement de la centrale.
+  {
+    Registry old;
+    Device phone, sat;
+    old.open("a", 1000);
+    old.approve(1000);
+    assert(old.claimButton("a", "Tel", 1000, makeRandom, phone) == CLAIM_OK);
+    old.open("b", 2000, false, true, "Cuisine");
+    old.approve(2000);
+    assert(old.claimButton("b", "Cuisine", 2000, makeRandom, sat) == CLAIM_OK);
+    const std::string file = makeBackup("ABCD2345", old.dump());
+    std::string key, devices;
+    assert(splitBackup(file, key, devices) && key == "ABCD2345");
+    Registry fresh;
+    fresh.load(devices);
+    assert(fresh.devices().size() == 2);
+    assert(fresh.authorize(phone.token, 5) && fresh.authorize(sat.token, 5));  // les jetons des téléphones et du satellite restent valables
+    std::string k2, d2;
+    assert(!splitBackup("", k2, d2) && !splitBackup("pas une copie\n", k2, d2) && !splitBackup("key\tSANSFIN", k2, d2));
+  }
   puts("pairing tests OK");
   return 0;
 }
