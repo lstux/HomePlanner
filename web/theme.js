@@ -34,3 +34,11 @@ export function applyTheme(id, { save = false } = {}) {
   if (save) write(KEY, current);
   return current;
 }
+
+// Affiche une image de mascotte ; si cette pose n'existe pas encore (hors-ligne ou pas dessinée), reprend `fallback`.
+export function setMascot(img, url, fallback) {
+  if (img.dataset.want === url) return;
+  img.dataset.want = url;
+  img.onerror = () => { img.onerror = null; if (fallback && img.getAttribute("src") !== fallback) img.src = fallback; };
+  img.src = url;
+}

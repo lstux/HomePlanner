@@ -6,7 +6,14 @@ const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./routine.js"
   ...["kids", "friends", "sk-fr"].flatMap((theme) => ["duo-walk", ...["fox", "rabbit"].flatMap((who) => ["content", "bravo", "think", "comfort"].map((mood) => `${who}-${mood}`))].map((name) => `./mascots/${theme}/${name}.webp`))];
 
 self.addEventListener("install", (event) => event.waitUntil(
-  caches.open(CACHE).then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: "reload" })))).then(() => self.skipWaiting())));
+  caches.open(CACHE).then(async (cache) => {
+    await cache.addAll(ASSETS.map((url) => new Request(url, { cache: "reload" })));
+    // Poses supplémentaires des mascottes : la liste est dans mascots/poses.json (une pose manquante ne bloque pas l'installation).
+    try {
+      const poses = await (await fetch("./mascots/poses.json", { cache: "reload" })).json();
+      await Promise.all(Object.entries(poses).flatMap(([theme, names]) => names.map((name) => cache.add(new Request(`./mascots/${theme}/${name}.webp`, { cache: "reload" })).catch(() => {}))));
+    } catch { /* pas de liste : tant pis */ }
+  }).then(() => self.skipWaiting())));
 self.addEventListener("activate", (event) => event.waitUntil(
   caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("homeplanner-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 

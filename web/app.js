@@ -19,7 +19,7 @@ import { activeMembers } from "./moments.js";
 import { $, el } from "./dom.js";
 import { withScreen } from "./screens.js";
 import { withAutoUpdates } from "./ota.js";
-import { THEMES, applyTheme, loadTheme, currentTheme, mascotUrl } from "./theme.js";
+import { THEMES, applyTheme, loadTheme, currentTheme, mascotUrl, setMascot } from "./theme.js";
 
 applyTheme(loadTheme());
 
@@ -147,8 +147,8 @@ function render() {
   if (info.doneCount === 0 && (situation === "early" || situation === "ontime")) situation = "welcome";
   if (reaction && info.state !== "done") situation = reaction.type;
   if (situation !== lastState) { lastState = situation; lineSeed++; }
-  const line = pickLine(situation, { name: member().name, next: info.next?.label.toLowerCase(), step: reaction?.label }, lineSeed);
-  if ($("mascot").getAttribute("src") !== line.image) $("mascot").src = line.image;
+  const line = pickLine(situation, { name: member().name, next: info.next?.label.toLowerCase(), step: reaction?.label }, lineSeed, info.next?.id);
+  setMascot($("mascot"), line.image, line.fallback);
   $("mascot").alt = line.who === "fox" ? "Le renard" : "Le lapin";
   $("speech").textContent = line.text;
   $("duo").hidden = info.state !== "done";

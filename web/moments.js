@@ -41,7 +41,7 @@ export function greeting(config, now) {
   const at = clock(now);
   const evening = suggestRoutine(config, new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18));
   const bedtime = minutes(evening.deadline) >= 14 * 60 ? minutes(evening.deadline) + AFTER_MIN : 21 * 60;
-  if (at >= bedtime || at < 5 * 60) return { night: true, who: "rabbit", mood: "comfort", text: "Chut… c'est la nuit. Fais de beaux rêves 🌙" };
+  if (at >= bedtime || at < 5 * 60) return { night: true, who: "rabbit", mood: "comfort", pose: "sleep", text: "Chut… c'est la nuit. Fais de beaux rêves 🌙" };
   if (at < 11 * 60) return { night: false, who: "fox", mood: "content", text: "Bonjour ! Belle journée à toute la maison." };
   if (at < 17 * 60) return { night: false, who: "rabbit", mood: "content", text: "Bon après-midi !" };
   return { night: false, who: "fox", mood: "content", text: "Bonne soirée !" };

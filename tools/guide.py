@@ -170,7 +170,7 @@ pending=[
  "Consommation de la C6 avec l'écran en veille : comparer au 177 mA d'avant.",
  "Pas encore essayé sur le vrai matériel : tableau de bord de la T-HMI (0.16.0), satellites (0.12.0), liste des réseaux du portail (0.12.1), nouveaux écrans de la C6, appairage par bouton, échange de code de la montre, reprise de la carte SD.",
  "Synchro partagée entre foyers (PocketBase) : document de conception à écrire, d'abord agenda commun et anniversaires, puis messages et photos.",
- "Thèmes : plus de poses par personnage (Maťo, Katka, Babka Zuzana, Hugo, Lola n'existent que sur les planches), et un thème par personne plutôt que par appareil si besoin. Couleurs des thèmes Friends et Roadtrip à juger à l'écran.",
+ "Poses des mascottes : le code est prêt mais il n'y a encore aucune image de pose. 36 images à générer (6 poses × renard/hase × 3 thèmes, voir docs/poses-mascottes.md), puis à me confier pour le détourage. En attendant, l'app garde les humeurs. Plus tard : un thème par personne, et d'autres personnages (Maťo, Katka, Babka Zuzana, Hugo, Lola) qui n'existent que sur les planches. Couleurs des thèmes Friends et Roadtrip à juger à l'écran.",
  "Plus tard : avatars, rappels et import de l'agenda, notifications.",
  "Mise à jour des centrales : pas encore de signature du firmware (la centrale fait confiance au site GitHub Pages en HTTPS, md5 vérifié). La C6 est à 91 % de sa partition : surveiller la taille. Une coupure de courant juste après une mise à jour la fait revenir en arrière (et elle ne la retente pas seule la nuit).",
 ]
@@ -178,7 +178,7 @@ pending=[
 sessions=[
  ("HomePlanner : centrale, courses, agenda","https://claude.ai/code/session_017uTLcXxC91Ezahr1MjReBT"),
  ("HomePlanner : tableau de bord de la T-HMI","https://claude.ai/code/session_017uTLcaqxgNniEaQ96pe4yQ"),
- ("HomePlanner : thèmes de la WebApp","https://claude.ai/code/session_017uTLcaXCKbrkSAatF4MigN"),
+ ("HomePlanner : thèmes et poses de la WebApp","https://claude.ai/code/session_017uTLcaXCKbrkSAatF4MigN"),
 ]
 
 page=f'''<!doctype html>
