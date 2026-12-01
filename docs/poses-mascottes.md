@@ -15,7 +15,7 @@ Le code est prêt : quand une image de pose existe, Home l'affiche à la place d
 
 Elles ne s'affichent que quand tout va bien (début de routine, en avance ou à l'heure). En retard ou à la fin, c'est l'humeur qui parle : `think`, `comfort` ou `bravo`.
 
-6 poses × 2 personnages × 3 thèmes = **36 images**. Conseil : commencer par Kids (12 images), juger le résultat, puis faire Friends et Roadtrip.
+6 poses × 2 personnages × 3 thèmes = **36 images**. Kids et Friends sont faits (24 images) ; reste Roadtrip (12).
 
 ## Méthode : une conversation par personnage et par thème
 
