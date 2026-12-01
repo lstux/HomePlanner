@@ -27,6 +27,18 @@
       <p class="muted" id="versionLine" hidden>Version proposée : <span id="version">?</span></p>
       <p class="muted" id="tip" hidden></p>
     </section>
+    <section class="panel" id="monitor">
+      <h2>Moniteur série</h2>
+      <p class="muted">Pour lire les messages d'un appareil déjà flashé (mot de passe du Wi-Fi d'installation, erreurs, adresse). Ferme-le avant de flasher.</p>
+      <p id="monUnsupported" hidden>Ce navigateur n'a pas le port série : utilise Chrome ou Edge sur ordinateur.</p>
+      <p>
+        <button class="button" id="monOpen">Ouvrir le moniteur série</button>
+        <button class="button" id="monClose" hidden>Fermer</button>
+        <button class="button" id="monCopy" hidden>Copier</button>
+        <button class="button" id="monClear" hidden>Effacer</button>
+      </p>
+      <pre id="monLog" hidden style="max-height:50vh;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:12px"></pre>
+    </section>
     <p id="watchLicense" class="muted" hidden>Firmware de la montre sous licence GPL-2.0 (projet <a href="https://github.com/sharandac/My-TTGO-Watch">My-TTGO-Watch</a>), avec les applications Slovingo et Home. Sources : <a id="src-watch" href="https://github.com/lstux/T-Watch-2020">montre</a> et <a id="src-home" href="https://github.com/lstux/HomePlanner">application Home</a>. Fourni sans garantie.</p>
     <p><a href="../">← Retour à Home</a></p>
   </main>
@@ -66,6 +78,34 @@
         }
       } catch { show("#missing", true); }
     };
+
+    const mon = { port: null, reader: null, text: "" };
+    const log = $("#monLog");
+    const setMon = (open) => { for (const [id, on] of [["#monOpen", !open], ["#monClose", open], ["#monCopy", open], ["#monClear", open], ["#monLog", open]]) show(id, on); };
+    if (!("serial" in navigator)) { show("#monUnsupported", true); $("#monOpen").hidden = true; }
+    const push = (t) => { mon.text = (mon.text + t).slice(-60000); log.textContent = mon.text; log.scrollTop = log.scrollHeight; };
+    const closeMon = async () => { try { await mon.reader?.cancel(); } catch {} };
+    $("#monOpen").onclick = async () => {
+      try {
+        mon.port = await navigator.serial.requestPort();
+        await mon.port.open({ baudRate: 115200 });
+      } catch (e) { if (e.name !== "NotFoundError") push(`\n[port : ${e.message}]\n`); setMon(!!mon.text); return; }
+      setMon(true); push("[connecté, 115200 bauds : appuie sur RESET de l'appareil pour voir le démarrage]\n");
+      const decoder = new TextDecoder();
+      try {
+        while (mon.port.readable) {
+          mon.reader = mon.port.readable.getReader();
+          try { for (;;) { const { value, done } = await mon.reader.read(); if (done) break; push(decoder.decode(value, { stream: true })); } }
+          finally { mon.reader.releaseLock(); }
+          break;
+        }
+      } catch (e) { push(`\n[lecture arrêtée : ${e.message}]\n`); }
+      try { await mon.port.close(); } catch {}
+      mon.port = null; push("\n[fermé]\n"); $("#monOpen").hidden = false; $("#monClose").hidden = true;
+    };
+    $("#monClose").onclick = closeMon;
+    $("#monClear").onclick = () => { mon.text = ""; log.textContent = ""; };
+    $("#monCopy").onclick = () => navigator.clipboard.writeText(mon.text);
   </script>
 </body>
 </html>
