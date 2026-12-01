@@ -247,6 +247,26 @@ void hpPeerForget() {
   state = PEER_NONE;
 }
 
+void hpPeerPromote() {
+  hpPeerForget();
+  Preferences prefs;
+  prefs.begin("homeplanner", false);
+  prefs.putBool("nopeer", true);
+  prefs.end();
+  Serial.println("[PEER] promoted to primary, restarting");
+  delay(300);
+  ESP.restart();
+}
+
+bool hpPeerSkipSearch() {
+  Preferences prefs;
+  prefs.begin("homeplanner", false);
+  const bool skip = prefs.getBool("nopeer", false);
+  if (skip) prefs.remove("nopeer");
+  prefs.end();
+  return skip;
+}
+
 bool hpPeerSearch() {
   if (state != PEER_NONE) return false;
   state = PEER_SEARCH;

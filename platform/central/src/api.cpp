@@ -61,11 +61,23 @@ String centralId() {
   return String(id);
 }
 
+constexpr char kBackupFile[] = "/sd/home/devices.tsv";
+
+// Copie sur la carte SD (si elle est là) de la clé et des appareils.
+void writeBackup() {
+  FILE* f = fopen(kBackupFile, "w");
+  if (!f) return;
+  const std::string text = hpair::makeBackup(key.c_str(), registry.dump());
+  fwrite(text.data(), 1, text.size(), f);
+  fclose(f);
+}
+
 void saveDevices() {
   Preferences prefs;
   prefs.begin("homeplanner", false);
   prefs.putString("devs", registry.dump().c_str());
   prefs.end();
+  writeBackup();
 }
 
 std::string randomText(size_t length) {
@@ -432,6 +444,7 @@ void hpKeyRenew() {
   prefs.begin("homeplanner", false);
   prefs.putString("key", key);
   prefs.end();
+  writeBackup();
 }
 
 void hpKeyLoad() {
@@ -440,6 +453,31 @@ void hpKeyLoad() {
   key = prefs.getString("key", "");
   registry.load(prefs.getString("devs", "").c_str());
   prefs.end();
+  // Centrale neuve avec la carte SD d'une ancienne principale : on reprend sa clé et ses appareils.
+  if (registry.devices().empty()) {
+    std::string text;
+    if (FILE* f = fopen(kBackupFile, "r")) {
+      char buffer[256];
+      size_t n;
+      while ((n = fread(buffer, 1, sizeof(buffer), f)) > 0 && text.size() < 16384) text.append(buffer, n);
+      fclose(f);
+    }
+    std::string savedKey, devices;
+    if (hpair::splitBackup(text, savedKey, devices) && savedKey.length() == kKeyLength) {
+      hpair::Registry restored;
+      restored.load(devices);
+      if (!restored.devices().empty()) {
+        registry.load(devices);
+        key = savedKey.c_str();
+        Preferences back;
+        back.begin("homeplanner", false);
+        back.putString("key", key);
+        back.end();
+        saveDevices();
+        Serial.printf("[PAIRING] %u appareil(s) repris de la carte SD\n", static_cast<unsigned>(registry.devices().size()));
+      }
+    }
+  }
   if (key.length() != kKeyLength) hpKeyRenew();
 }
 
