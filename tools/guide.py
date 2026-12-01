@@ -10,6 +10,7 @@ def code(*l): return "<pre><code>"+html.escape("\n".join(l))+"</code></pre>"
 
 sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flasher), puis la montre (à reflasher), l'agenda et le mode paysage. Tes coches sont gardées.",[
  do("pa0","Mettre à jour la centrale (0.16.0)","La principale d\'abord (elle doit accepter les courses cochées par un satellite). Page de flash, menu de ta centrale, « Erase device » décochée. Les appareils déjà appairés restent : le plus ancien devient admin, les autres choisissent qui ils sont (voir « Utilisateurs »). Les téléphones et la montre n\'ont pas à se réappairer."),
+ test("t1","Thèmes : mascottes et couleurs","⚙️ → Moi → « Apparence de cet appareil » : choisir Friends puis Roadtrip. Les couleurs (barre du haut, boutons, jauge) et les mascottes changent aussitôt sur l\'accueil, la routine, la météo et l\'écran « en route ». Le choix reste sur ce téléphone : un autre téléphone garde le sien. Kids est le thème d\'origine. Hors ligne, changer de thème doit continuer à marcher (ouvrir l\'app une fois en ligne après la mise à jour)."),
  test("d1","T-HMI : les onglets et l'accueil","Accueil : heure, date, mascotte, météo d'aujourd'hui et de demain, agenda, puis les courses (ou les poubelles à sortir). Toucher la météo, l'agenda, les courses ouvre l'écran correspondant ; les cinq onglets du bas répondent bien au doigt, aussi près des bords."),
  test("d2","T-HMI : plages d'extinction",'⚙️ → Appareils → sous la T-HMI, « Écran : extinction » : régler une plage qui commence dans 2 minutes, délai 30 s, puis « Fermer ». Écran éteint à l\'heure dite (après synchro) ; un toucher le rallume sans rien activer ; il s\'éteint 30 s après le dernier toucher. Cocher sur un téléphone ne le rallume pas. Hors plage il reste allumé. Sans plage : jamais éteint. Chaque centrale a ses propres réglages.'),
  test("d3","T-HMI : routine","Au début d'une routine (même pendant une plage d'extinction) l'écran s'allume sur l'onglet Routine. Cocher et décocher une étape : le téléphone suit. Aller sur un autre onglet : retour à la routine après 30 s sans toucher. Avec trois enfants ou plus, « Suite › »."),
@@ -166,6 +167,7 @@ pending=[
  "Consommation de la C6 avec l'écran en veille : comparer au 177 mA d'avant.",
  "Pas encore essayé sur le vrai matériel : tableau de bord de la T-HMI (0.16.0), satellites (0.12.0), liste des réseaux du portail (0.12.1), nouveaux écrans de la C6, appairage par bouton, échange de code de la montre, reprise de la carte SD.",
  "Synchro partagée entre foyers (PocketBase) : document de conception à écrire, d'abord agenda commun et anniversaires, puis messages et photos.",
+ "Thèmes : plus de poses par personnage (Maťo, Katka, Babka Zuzana, Hugo, Lola n'existent que sur les planches), et un thème par personne plutôt que par appareil si besoin. Couleurs des thèmes Friends et Roadtrip à juger à l'écran.",
  "Plus tard : avatars, rappels et import de l'agenda, notifications.",
  "Mise à jour sans câble : pas de retour arrière automatique si le nouveau firmware démarre mal, pas de signature du firmware (réseau de la maison seulement). À revoir avant d'offrir des centrales.",
 ]
@@ -173,6 +175,7 @@ pending=[
 sessions=[
  ("HomePlanner : centrale, courses, agenda","https://claude.ai/code/session_017uTLcXxC91Ezahr1MjReBT"),
  ("HomePlanner : tableau de bord de la T-HMI","https://claude.ai/code/session_017uTLcaqxgNniEaQ96pe4yQ"),
+ ("HomePlanner : thèmes de la WebApp","https://claude.ai/code/session_017uTLcaXCKbrkSAatF4MigN"),
 ]
 
 page=f'''<!doctype html>

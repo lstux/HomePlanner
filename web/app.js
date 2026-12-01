@@ -18,6 +18,9 @@ import { localDate, persons, PALETTE, EVENT_LISTS } from "./events.js";
 import { activeMembers } from "./moments.js";
 import { $, el } from "./dom.js";
 import { withScreen } from "./screens.js";
+import { THEMES, applyTheme, loadTheme, currentTheme, mascotUrl } from "./theme.js";
+
+applyTheme(loadTheme());
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const DAYS = ["Di", "Lu", "Ma", "Me", "Je", "Ve", "Sa"];
@@ -399,6 +402,18 @@ function showPane(name) {
   document.querySelector("#settings .save-bar").classList.toggle("only-close", name !== "home" && name !== "routines");
   if (name === "devices") central.devices();
 }
+// Thème de cet appareil : mascottes et couleurs, appliqué tout de suite (sans « Enregistrer »).
+function renderThemes() {
+  $("theme-list").replaceChildren(...Object.entries(THEMES).map(([id, t]) => {
+    const b = el("button", { type: "button", className: "theme-card" },
+      el("img", { src: mascotUrl("fox-content", id), alt: "", width: 72, height: 72 }),
+      el("strong", { textContent: t.label }), el("small", { textContent: t.hint }));
+    b.setAttribute("aria-pressed", String(id === currentTheme()));
+    b.style.setProperty("--swatch", t.bar);
+    b.onclick = () => { applyTheme(id, { save: true }); renderThemes(); };
+    return b;
+  }));
+}
 function renderMe() {
   const me = central.me(), person = me && personOf(config, me.member), paired = central.paired();
   const line = (text, className = "") => el("p", { className, textContent: text });
@@ -444,7 +459,7 @@ $("recover-admin").onclick = async () => {
 function openSettings(name = "me") {
   draft = structuredClone(config);
   delete draft.pin; delete draft.pins; delete draft.pinReset;
-  renderSettings(); renderMe(); show("settings"); showPane(central.can() ? name : "me");
+  renderSettings(); renderMe(); renderThemes(); show("settings"); showPane(central.can() ? name : "me");
 }
 $("open-settings").onclick = () => openSettings();
 for (const tab of document.querySelectorAll("[data-view]")) tab.onclick = () => show(tab.dataset.view);

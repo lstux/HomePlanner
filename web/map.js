@@ -59,7 +59,7 @@ export function initMap(app) {
       const home = places().find((p) => p.kind === "home" && p.id !== place.id);
       line?.remove(); line = null;
       if (home) {
-        line = L.polyline([[home.lat, home.lon], [place.lat, place.lon]], { color: "#f28c28", weight: 5, dashArray: "8 10" }).addTo(map);
+        line = L.polyline([[home.lat, home.lon], [place.lat, place.lon]], { color: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#f28c28", weight: 5, dashArray: "8 10" }).addTo(map);
         map.fitBounds(line.getBounds(), { padding: [50, 50], maxZoom: 15 });
       } else map.setView([place.lat, place.lon], 14);
     }

@@ -1,5 +1,6 @@
 // Météo : prévisions Open-Meteo (sans clé), gardées en cache pour le hors ligne.
 import { $, el } from "./dom.js";
+import { mascotUrl } from "./theme.js";
 
 const CACHE = "home.weather.v1";
 const FRESH_MS = 30 * 60 * 1000;
@@ -80,7 +81,7 @@ export function initWeather(app) {
     $("weather-body").hidden = !list.length;
     if (!list.length) return;
     const tip = advice(list[0]);
-    $("weather-mascot").src = `./mascots/${tip.who}-${tip.mood}.webp`;
+    $("weather-mascot").src = mascotUrl(`${tip.who}-${tip.mood}`);
     $("weather-advice").textContent = tip.text;
     const now = c.data.current;
     const recent = Date.now() - c.fetched < 3 * 3600 * 1000;
