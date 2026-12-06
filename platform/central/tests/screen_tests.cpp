@@ -356,7 +356,11 @@ int main(int argc, char** argv) {
 #endif
   HpStatus s;
   s.sd = s.journal = true; s.ip = "192.168.1.42"; s.wifi = "Maison"; s.host = "homeplanner"; s.key = "ABCD2345";
+  s.version = "0.17.0";
   hpScreenInfo(s); save("infos");
+  s.update = "0.18.0";
+  hpScreenInfo(s); save("infos-mise-a-jour");
+  s.update = "";
   s.ap = true; s.sd = false; s.ip = "192.168.4.1"; s.wifi = "HomePlanner-1A2B";
   hpScreenInfo(s); save("configuration");
   hpScreenPairing("ABCD2345"); save("appairage");

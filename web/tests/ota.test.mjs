@@ -35,3 +35,20 @@ test("attente du redémarrage : revient avec la bonne version", async () => {
   assert.equal(calls, 4);
   assert.equal(await waitForVersion("http://c.local", "9.9.9", { timeoutMs: 20, pause: 5, fetcher: async () => ({ ok: true, json: async () => ({ firmware: "0.1.0" }) }) }), false);
 });
+
+test("mise à jour par la centrale elle-même", async () => {
+  const { startSelfUpdate, autoUpdates, withAutoUpdates } = await import("../ota.js");
+  const answer = (status) => async () => ({ status, ok: status >= 200 && status < 300 });
+  assert.equal(await startSelfUpdate("http://192.168.1.4", "k", answer(202)), true);
+  assert.equal(await startSelfUpdate("http://192.168.1.4", "k", answer(404)), false);  // firmware d'avant 0.17
+  await assert.rejects(startSelfUpdate("http://192.168.1.4", "k", answer(401)), /admin/);
+  await assert.rejects(startSelfUpdate("http://192.168.1.4", "k", answer(503)), /Internet/);
+  await assert.rejects(startSelfUpdate("http://192.168.1.4", "k", async () => { throw new Error("x"); }), /ne répond pas/);
+  assert.equal(autoUpdates({}), false);
+  const config = { name: "x", updates: { other: 1 } };
+  const on = withAutoUpdates(config, true);
+  assert.equal(autoUpdates(on), true);
+  assert.equal(on.updates.other, 1);
+  assert.equal(config.updates.auto, undefined);  // l'original n'est pas modifié
+  assert.equal(autoUpdates(withAutoUpdates(on, false)), false);
+});

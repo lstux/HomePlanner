@@ -50,6 +50,10 @@ void hpScreenInfo(const HpStatus& s) {
       fit(240, s.key, t.accent);
     }
   }
+  char version[48];
+  if (s.update[0]) snprintf(version, sizeof(version), "%s > %s dispo", s.version, s.update);
+  else snprintf(version, sizeof(version), "Version %s", s.version);
+  if (s.version[0]) fit(294, version, s.update[0] ? t.warn : t.muted, hp_font_small);
 }
 
 void hpScreenPairing(const char* key) {

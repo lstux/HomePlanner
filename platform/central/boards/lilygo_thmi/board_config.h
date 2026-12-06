@@ -2,6 +2,7 @@
 // microSD sur un bit, bouton BOOT. Brochage et réglages : dépôt Xinyuan-LilyGO/T-HMI.
 #pragma once
 #define HP_BOARD_ID "lilygo-t-hmi"
+#define HP_UPDATE_DIR "thmi"  // dossier du firmware sur le site (flash/thmi)
 #define HP_BOARD_NAME "LilyGo T-HMI"
 // Écran et fonctions : lus par le tronc commun.
 #define LCD_W 320

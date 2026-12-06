@@ -36,6 +36,25 @@ export function lanOptions(url, protocol = globalThis.location?.protocol) {
   return protocol === "https:" && url.protocol === "http:" && !local ? { targetAddressSpace: "local" } : {};
 }
 
+// Demande à la centrale de télécharger elle-même le firmware du site (version 0.17 ou plus).
+// Rend false si elle ne sait pas le faire (ancien firmware) : on lui envoie alors le fichier.
+export async function startSelfUpdate(base, key, fetcher = fetch) {
+  const url = new URL("/api/v1/update", base);
+  let response;
+  try {
+    response = await fetcher(url, { ...lanOptions(url), method: "POST", headers: { "X-HomePlanner-Key": key }, signal: AbortSignal.timeout(8000) });
+  } catch { throw new Error("La centrale ne répond pas."); }
+  if (response.status === 404 || response.status === 405) return false;
+  if (response.status === 401) throw new Error("Refusé : seul un admin peut mettre à jour une centrale.");
+  if (response.status === 503) throw new Error("La centrale n'a pas accès à Internet.");
+  if (!response.ok) throw new Error("La centrale a refusé la mise à jour (" + response.status + ").");
+  return true;
+}
+
+// Réglage de la maison : installation automatique des mises à jour la nuit (config.updates.auto).
+export const autoUpdates = (config) => config?.updates?.auto === true;
+export const withAutoUpdates = (config, on) => ({ ...config, updates: { ...config?.updates, auto: !!on } });
+
 // Envoie le firmware à la centrale (base : « http://adresse »). Lève une erreur claire si elle refuse.
 export async function sendFirmware(base, key, blob) {
   const url = new URL("/api/v1/ota", base);
