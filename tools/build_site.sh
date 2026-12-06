@@ -29,10 +29,15 @@ central() {
   mkdir -p "$dir"
   cp "$build/bootloader.bin" "$build/partitions.bin" "$build/firmware.bin" "$dir/"
   cp "$boot_app0" "$dir/boot_app0.bin"
+  # « ota » : lu par la centrale qui se met à jour seule (taille et md5 du firmware, vérifiés avant de l'adopter).
+  local md5 size
+  md5="$(md5sum "$dir/firmware.bin" | cut -d' ' -f1)"
+  size="$(stat -c %s "$dir/firmware.bin")"
   cat > "$dir/manifest.json" <<JSON
 {
   "name": "$3",
   "version": "$version",
+  "ota": { "path": "firmware.bin", "md5": "$md5", "size": $size },
   "new_install_prompt_erase": true,
   "builds": [{
     "chipFamily": "$4",

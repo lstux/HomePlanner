@@ -11,6 +11,8 @@ struct HpStatus {
   const char* wifi = "";
   const char* host = "";
   const char* key = "";
+  const char* version = "";  // firmware qui tourne
+  const char* update = "";   // version plus récente publiée sur le site (vide : à jour ou inconnue)
 };
 
 void hpScreenMessage(const char* title, const char* detail = "");

@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 g++ -std=c++17 -Wall -Wextra -g -fsanitize=address,undefined -Isrc tests/pairing_tests.cpp -o /tmp/pairing_tests && /tmp/pairing_tests
 g++ -std=c++11 -Wall -Wextra -g -fsanitize=address,undefined -I"$1" -Isrc tests/bins_tests.cpp -o /tmp/bins_tests && /tmp/bins_tests
+g++ -std=c++11 -Wall -Wextra -g -fsanitize=address,undefined -I"$1" -Isrc tests/update_tests.cpp src/update_logic.cpp -o /tmp/update_tests && /tmp/update_tests
 g++ -std=c++17 -Wall -Wextra -g -fsanitize=address,undefined -I"$1" -Isrc tests/dash_tests.cpp src/dash.cpp src/life.cpp src/hp_core_link.cpp \
   -o /tmp/dash_tests && /tmp/dash_tests
 for board in boards/*/; do

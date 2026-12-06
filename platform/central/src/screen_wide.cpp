@@ -40,7 +40,11 @@ void hpScreenInfo(const HpStatus& s) {
   if (!s.ap) {
     char address[40];
     snprintf(address, sizeof(address), "%s.local", s.host);
-    fit(93, address, t.muted, hp_font_small);
+    char version[48];
+    if (s.update[0]) snprintf(version, sizeof(version), "%s > %s dispo", s.version, s.update);
+    else snprintf(version, sizeof(version), "Version %s", s.version);
+    drawTextIn(0, HALF, 93, address, hp_font_small, t.muted, t.bg);
+    drawTextIn(RIGHT, HALF, 93, version, hp_font_small, s.update[0] ? t.warn : t.muted, t.bg);
   }
   if (s.satellite) {
     fit(114, s.primaryOk ? "Satellite : relié" : "Satellite : en attente", s.primaryOk ? t.good : t.warn, hp_font_small);

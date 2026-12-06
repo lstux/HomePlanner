@@ -3,7 +3,7 @@ import { syncOnce } from "./sync.js";
 import { pair, seenText } from "./pairing.js";
 import { canAct, roleText, deviceTitle, sortDevices, isStale, centralDetail } from "./rights.js";
 import { DELAYS, MAX_WINDOWS, defaultWindow, hasDashboard, screenKey, screenSettings, delayLabel, windowProblem } from "./screens.js";
-import { latestFirmware, newerVersion, versionLabel, sendFirmware, waitForVersion } from "./ota.js";
+import { latestFirmware, newerVersion, versionLabel, sendFirmware, startSelfUpdate, waitForVersion, autoUpdates } from "./ota.js";
 
 const $ = (id) => document.getElementById(id);
 const read = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
@@ -166,14 +166,19 @@ export function initCentral(app, onChange) {
         if (!confirm(`Mettre à jour « ${name} » de ${versionLabel(current)} à ${versionLabel(latest.version)} ?\nLa centrale redémarre (environ 30 secondes) et reste injoignable pendant ce temps.`)) return;
         button.disabled = true;
         try {
-          button.textContent = "Téléchargement…";
-          const blob = await (await fetch(latest.url, { cache: "no-store" })).blob();
-          if (blob.size < 100000) throw new Error("Firmware illisible sur le site.");
-          button.textContent = "Envoi à la centrale…";
-          await sendFirmware(base, key, blob);
+          // La centrale télécharge elle-même le firmware sur le site ; sinon (firmware d'avant 0.17), on le lui envoie.
+          button.textContent = "La centrale télécharge…";
+          const self = await startSelfUpdate(base, key);
+          if (!self) {
+            button.textContent = "Téléchargement…";
+            const blob = await (await fetch(latest.url, { cache: "no-store" })).blob();
+            if (blob.size < 100000) throw new Error("Firmware illisible sur le site.");
+            button.textContent = "Envoi à la centrale…";
+            await sendFirmware(base, key, blob);
+          }
           button.textContent = "Redémarrage…";
-          const back = await waitForVersion(base, latest.version);
-          alert(back ? `« ${name} » est à jour (${versionLabel(latest.version)}).` : "La centrale ne répond pas encore avec la nouvelle version : attends une minute puis rouvre cet écran.");
+          const back = await waitForVersion(base, latest.version, { timeoutMs: self ? 300000 : 120000 });
+          alert(back ? `« ${name} » est à jour (${versionLabel(latest.version)}).` : "La centrale ne répond pas avec la nouvelle version. Attends une minute puis rouvre cet écran ; si elle est revenue à l'ancienne, c'est que la nouvelle n'a pas retrouvé le Wi-Fi (retour automatique).");
         } catch (error) { alert(error.message); }
         devices();
       };
@@ -197,7 +202,15 @@ export function initCentral(app, onChange) {
         if (screen) card.append(screen);
         return card;
       })()];
-      box.replaceChildren(...joinCard, ...primaryRow, ...sortDevices(answer.devices).map((d) => {
+      // Réglage de la maison, réservé aux admins : chaque centrale s'installe seule entre 3 h et 4 h 30.
+      const autoRow = !me?.admin || !answer.central ? [] : [(() => {
+        const field = text("label", "", "inline");
+        const check = Object.assign(document.createElement("input"), { type: "checkbox", checked: autoUpdates(app.config) });
+        check.onchange = () => app.setAutoUpdates(check.checked);
+        field.append(check, text("span", "Mises à jour automatiques la nuit (entre 3 h et 4 h 30 ; retour à l'ancienne version si la nouvelle ne retrouve pas le Wi-Fi)"));
+        return field;
+      })()];
+      box.replaceChildren(...joinCard, ...primaryRow, ...autoRow, ...sortDevices(answer.devices).map((d) => {
         const row = text("div", "", "row device");
         const label = text("span", "");
         label.append(text("strong", deviceTitle(d, app.config)),

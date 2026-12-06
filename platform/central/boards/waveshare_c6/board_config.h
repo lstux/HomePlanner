@@ -1,6 +1,7 @@
 // Waveshare ESP32-C6-LCD-1.47 : ST7789 172x320 en SPI (portrait), microSD sur le même bus, bouton BOOT.
 #pragma once
 #define HP_BOARD_ID "waveshare-c6"
+#define HP_UPDATE_DIR "c6"  // dossier du firmware sur le site (flash/c6)
 #define HP_BOARD_NAME "Waveshare ESP32-C6-LCD-1.47"
 // Écran et fonctions : lus par le tronc commun.
 #define LCD_W 172
