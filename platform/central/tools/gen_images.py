@@ -126,16 +126,17 @@ def tab_icon(kind):
     return picture.resize((size, size), Image.LANCZOS)
 
 
-# Poses des étapes de routine (thème par défaut) : 32 couleurs pour ménager la flash de la C6.
+# Poses des étapes de routine (thème par défaut) : 128 px et 16 couleurs, la flash de la C6 est presque pleine.
 POSES = ("wake", "eat", "teeth", "bath", "pyjama")
+POSE_SIZE = 128
 
 
 def main_poses():
     chunks, total = [], 0
     for who in ("fox", "rabbit"):
         for pose in POSES:
-            picture = Image.open(MASCOTS / "kids" / f"{who}-{pose}.webp").convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
-            text, size = encode(f"{who}-{pose}", picture, 32)
+            picture = Image.open(MASCOTS / "kids" / f"{who}-{pose}.webp").convert("RGBA").resize((POSE_SIZE, POSE_SIZE), Image.LANCZOS)
+            text, size = encode(f"{who}-{pose}", picture, 16)
             chunks.append(text)
             total += size
     target = HERE.parent / "src" / "images_poses.h"
