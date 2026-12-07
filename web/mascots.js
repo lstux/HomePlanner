@@ -17,8 +17,16 @@ const LINES = {
 // Activités calmes proposées quand il reste du temps. Jamais d'écran.
 export const SPARE_IDEAS = ["construire en Lego 🧱", "jouer au train en bois 🚂", "faire un dessin 🖍️", "lire quelques pages 📚", "finir un puzzle 🧩"];
 
-export function pickLine(situation, values, seed) {
+// Poses liées aux étapes de routine (étapes par défaut) : image <fox|rabbit>-<pose>.webp dans chaque thème.
+// Une pose absente d'un thème est remplacée par l'humeur du moment (voir setMascot) : on peut les ajouter une à une.
+export const STEP_POSES = { lever: "wake", dej: "eat", repas: "eat", dents: "teeth", douche: "bath", pyjama: "pyjama" };
+// Seules les situations calmes montrent la pose de l'étape ; en retard ou à la fin, l'humeur compte davantage.
+const CALM = new Set(["welcome", "early", "ontime"]);
+
+export function pickLine(situation, values, seed, stepId) {
   const list = LINES[situation] || LINES.ontime;
   const [who, mood, text] = list[Math.abs(seed) % list.length];
-  return { who, mood, image: mascotUrl(`${who}-${mood}`), text: text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "") };
+  const pose = CALM.has(situation) ? STEP_POSES[stepId] : undefined;
+  const fallback = mascotUrl(`${who}-${mood}`);
+  return { who, mood, pose, fallback, image: pose ? mascotUrl(`${who}-${pose}`) : fallback, text: text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "") };
 }

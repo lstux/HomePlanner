@@ -14,6 +14,7 @@ sec("nouveau","★ · Nouveautés à tester","La centrale (T-HMI ou C6, à flash
  test("ota2","Mises à jour la nuit","Cocher « Mises à jour automatiques la nuit » (⚙️ → Appareils, admin) puis fermer les réglages. Le lendemain matin, les centrales ont la dernière version publiée (chacune entre 3 h et 4 h 30). Décoché : rien ne bouge la nuit."),
  test("ota3","Retour arrière automatique","Facultatif. Mettre à jour une centrale puis couper la box Internet avant qu\'elle ait redémarré : sans Wi-Fi pendant 3 min, elle affiche « Retour à la version précédente » et repart sur l\'ancienne ; la nuit, elle ne retente pas cette version (un admin peut la relancer à la main)."),
  test("t1","Thèmes : mascottes et couleurs","⚙️ → Moi → « Apparence de cet appareil » : choisir Friends puis Roadtrip. Les couleurs (barre du haut, boutons, jauge) et les mascottes changent aussitôt sur l\'accueil, la routine, la météo et l\'écran « en route ». Le choix reste sur ce téléphone : un autre téléphone garde le sien. Kids est le thème d\'origine. Hors ligne, changer de thème doit continuer à marcher (ouvrir l\'app une fois en ligne après la mise à jour)."),
+ test("t2","Poses Kids et Friends : une par étape","Thème Kids puis Friends (⚙️ → Moi). Matin : « Se lever » (il s\'étire et bâille), « Petit-déjeuner » (le bol de céréales), « Se brosser les dents » (la brosse à dents). Soir : « Douche ou bain » (les bulles et le canard), « Mettre son pyjama » (pyjama rayé et ourson), « À table », « Se brosser les dents ». L\'accueil la nuit montre la pose « dort ». En retard ou à la fin, c\'est l\'humeur (pas la pose). Roadtrip garde l\'humeur normale : pas encore de poses."),
  test("d1","T-HMI : les onglets et l'accueil","Accueil : heure, date, mascotte, météo d'aujourd'hui et de demain, agenda, puis les courses (ou les poubelles à sortir). Toucher la météo, l'agenda, les courses ouvre l'écran correspondant ; les cinq onglets du bas répondent bien au doigt, aussi près des bords."),
  test("d2","T-HMI : plages d'extinction",'⚙️ → Appareils → sous la T-HMI, « Écran : extinction » : régler une plage qui commence dans 2 minutes, délai 30 s, puis « Fermer ». Écran éteint à l\'heure dite (après synchro) ; un toucher le rallume sans rien activer ; il s\'éteint 30 s après le dernier toucher. Cocher sur un téléphone ne le rallume pas. Hors plage il reste allumé. Sans plage : jamais éteint. Chaque centrale a ses propres réglages.'),
  test("d3","T-HMI : routine","Au début d'une routine (même pendant une plage d'extinction) l'écran s'allume sur l'onglet Routine. Cocher et décocher une étape : le téléphone suit. Aller sur un autre onglet : retour à la routine après 30 s sans toucher. Avec trois enfants ou plus, « Suite › »."),
@@ -170,7 +171,7 @@ pending=[
  "Consommation de la C6 avec l'écran en veille : comparer au 177 mA d'avant.",
  "Pas encore essayé sur le vrai matériel : tableau de bord de la T-HMI (0.16.0), satellites (0.12.0), liste des réseaux du portail (0.12.1), nouveaux écrans de la C6, appairage par bouton, échange de code de la montre, reprise de la carte SD.",
  "Synchro partagée entre foyers (PocketBase) : document de conception à écrire, d'abord agenda commun et anniversaires, puis messages et photos.",
- "Thèmes : plus de poses par personnage (Maťo, Katka, Babka Zuzana, Hugo, Lola n'existent que sur les planches), et un thème par personne plutôt que par appareil si besoin. Couleurs des thèmes Friends et Roadtrip à juger à l'écran.",
+ "Poses des mascottes : Kids et Friends ont leurs 6 poses (renard et hase) ; il reste 12 images à générer (Roadtrip : 2 conversations, voir docs/poses-mascottes.md), puis à me confier pour le détourage. Sans image, l'app garde les humeurs. Plus tard : un thème par personne, et d'autres personnages (Maťo, Katka, Babka Zuzana, Hugo, Lola) qui n'existent que sur les planches. Couleurs des thèmes Friends et Roadtrip à juger à l'écran.",
  "Plus tard : avatars, rappels et import de l'agenda, notifications.",
  "Mise à jour des centrales : pas encore de signature du firmware (la centrale fait confiance au site GitHub Pages en HTTPS, md5 vérifié). La C6 est à 91 % de sa partition : surveiller la taille. Une coupure de courant juste après une mise à jour la fait revenir en arrière (et elle ne la retente pas seule la nuit).",
 ]
@@ -178,7 +179,7 @@ pending=[
 sessions=[
  ("HomePlanner : centrale, courses, agenda","https://claude.ai/code/session_017uTLcXxC91Ezahr1MjReBT"),
  ("HomePlanner : tableau de bord de la T-HMI","https://claude.ai/code/session_017uTLcaqxgNniEaQ96pe4yQ"),
- ("HomePlanner : thèmes de la WebApp","https://claude.ai/code/session_017uTLcaXCKbrkSAatF4MigN"),
+ ("HomePlanner : thèmes et poses de la WebApp","https://claude.ai/code/session_017uTLcaXCKbrkSAatF4MigN"),
 ]
 
 page=f'''<!doctype html>

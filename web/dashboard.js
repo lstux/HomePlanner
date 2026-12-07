@@ -1,6 +1,6 @@
 // Page d'accueil : l'essentiel de la maison entre deux routines.
 import { $, el } from "./dom.js";
-import { mascotUrl } from "./theme.js";
+import { mascotUrl, setMascot } from "./theme.js";
 import { alive } from "./lists.js";
 import { describe, advice } from "./weather.js";
 import { greeting, nextRoutine } from "./moments.js";
@@ -15,8 +15,8 @@ export function initDashboard(app, { weather, bins, agenda, open }) {
     const now = new Date(), hello = greeting(app.config, now);
     $("dash-time").textContent = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
     $("dash-date").textContent = now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-    const image = mascotUrl(`${hello.who}-${hello.mood}`);
-    if ($("dash-mascot").getAttribute("src") !== image) $("dash-mascot").src = image;
+    const mood = mascotUrl(`${hello.who}-${hello.mood}`);
+    setMascot($("dash-mascot"), hello.pose ? mascotUrl(`${hello.who}-${hello.pose}`) : mood, mood);
     $("dash-speech").textContent = hello.text;
     $("dashboard").dataset.night = String(hello.night);
 
