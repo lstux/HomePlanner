@@ -211,6 +211,19 @@ static void testLife() {
   v.done = true;
   v.mood = BRAVO;
   hpScreenRoutine(8 * 60 + 1, v); save("routine-finie");
+  // Étape finale à nom long (coupée proprement, avec l'heure) et pose de l'étape en cours.
+  v.done = false;
+  v.name = "Gaby";
+  v.target = "Chaussures et manteau";
+  v.target_minute = 8 * 60 + 22;
+  v.slack = 10 * 60;
+  v.mood = CONTENT;
+  v.pose = POSE_TEETH;
+  hpScreenRoutine(7 * 60 + 45, v); save("routine-pose-nom-long");
+  v.target = "Chaussures, manteau, \xC3\xA9" "charpe, bonnet et sac \xC3\xA0 dos";
+  v.pose = POSE_NONE;
+  hpScreenRoutine(7 * 60 + 45, v); save("routine-nom-tres-long");
+  assert(poseOfStep("dents") == POSE_TEETH && poseOfStep("lever") == POSE_WAKE && poseOfStep("depart") == POSE_NONE);
   for (int sky = SUN; sky <= STORM; ++sky) {
     f.sky = static_cast<Sky>(sky);
     hpScreenWeather(7 * 60 + 5, f);

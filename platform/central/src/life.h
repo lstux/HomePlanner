@@ -17,13 +17,17 @@ constexpr uint32_t MEMBER_MS = 10000, CLOCK_MS = 20000, WEATHER_MS = 5000;
 constexpr const char* TZ_FRANCE = "CET-1CEST,M3.5.0,M10.5.0/3";
 
 enum Mood { BRAVO, CONTENT, THINK, COMFORT };
+// Pose liée à l'étape en cours (comme dans la WebApp : STEP_POSES) ; seulement quand tout va bien.
+enum Pose { POSE_NONE, POSE_WAKE, POSE_EAT, POSE_TEETH, POSE_BATH, POSE_PYJAMA };
+Pose poseOfStep(const std::string& stepId);
 
 struct RoutineView {
   std::string name;    // prénom
-  std::string target;  // « Départ », « À table »...
-  int target_minute = 0;
+  std::string target;  // dernière étape de la routine : « Chaussures et manteau », « Départ »...
+  int target_minute = 0;  // son heure (l'échéance de la routine)
   int slack = 0;  // secondes d'avance
   Mood mood = CONTENT;
+  Pose pose = POSE_NONE;
   bool done = false;
   bool passed = false;
 };

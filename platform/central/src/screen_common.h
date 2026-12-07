@@ -5,10 +5,16 @@
 #include "draw.h"
 #include "gfx.h"
 #include "images.h"
+#include "images_poses.h"
 #include "screen.h"
 
 namespace {
-inline const HpImage& mascot(bool rabbit, hpui::Mood mood) {
+// Pose de l'étape en cours si elle existe, sinon l'humeur.
+inline const HpImage& mascot(bool rabbit, hpui::Mood mood, hpui::Pose pose = hpui::POSE_NONE) {
+  static const HpImage* const poses[2][6] = {
+      {nullptr, &img_fox_wake, &img_fox_eat, &img_fox_teeth, &img_fox_bath, &img_fox_pyjama},
+      {nullptr, &img_rabbit_wake, &img_rabbit_eat, &img_rabbit_teeth, &img_rabbit_bath, &img_rabbit_pyjama}};
+  if (poses[rabbit][pose]) return *poses[rabbit][pose];
   static const HpImage* const pictures[2][4] = {
       {&img_fox_bravo, &img_fox_content, &img_fox_think, &img_fox_comfort},
       {&img_rabbit_bravo, &img_rabbit_content, &img_rabbit_think, &img_rabbit_comfort}};

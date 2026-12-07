@@ -49,6 +49,7 @@
       </section>
       <button id="dash-weather" class="dash-card" type="button"><span id="dash-weather-days" class="dash-days"></span><span id="dash-weather-tip"></span></button>
       <button id="dash-shopping" class="dash-card" type="button" hidden><strong>🛒 Courses</strong><span id="dash-shopping-text"></span></button>
+      <button id="dash-todo" class="dash-card" type="button" hidden><strong>📝 À faire</strong><span id="dash-todo-text"></span></button>
       <button id="dash-routine" class="dash-card" type="button" hidden><strong>✅ Prochaine routine</strong><span id="dash-routine-text"></span></button>
       <button id="dash-bins-link" class="link" type="button">🗑️ Poubelles : dates et réglages</button>
     </div>
@@ -139,6 +140,15 @@
     <p id="shopping-empty" class="muted">La liste est vide.</p>
     <ul id="shopping-list" class="steps"></ul>
     <button id="shopping-clear" class="link" type="button">Retirer les articles cochés</button>
+  </main>
+
+  <main id="todo" hidden>
+    <h1>À faire</h1>
+    <form id="todo-form" class="row"><input id="todo-input" type="text" maxlength="80" placeholder="Ajouter une tâche" aria-label="Tâche" autocomplete="off"><button class="button">Ajouter</button></form>
+    <p id="todo-count" class="muted"></p>
+    <p id="todo-empty" class="muted">Rien à faire pour l'instant.</p>
+    <ul id="todo-list" class="steps"></ul>
+    <button id="todo-clear" class="link" type="button">Retirer les tâches terminées</button>
   </main>
 
   <main id="weather" hidden>
@@ -274,6 +284,7 @@
     <button type="button" data-view="agenda"><span>📅</span>Agenda</button>
     <button type="button" data-view="home"><span>✅</span>Routine</button>
     <button type="button" data-view="shopping"><span>🛒</span>Courses</button>
+    <button type="button" data-view="todo"><span>📝</span>À faire</button>
     <button type="button" data-view="weather"><span>🌤️</span>Météo</button>
     <button type="button" data-view="map-view"><span>🗺️</span>Carte</button>
     <button type="button" data-view="contacts"><span>👪</span>Famille</button>

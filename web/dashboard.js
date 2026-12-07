@@ -2,6 +2,7 @@
 import { $, el } from "./dom.js";
 import { mascotUrl, setMascot } from "./theme.js";
 import { alive } from "./lists.js";
+import { sortTodos } from "./todo.js";
 import { describe, advice } from "./weather.js";
 import { greeting, nextRoutine } from "./moments.js";
 import { allEvents, persons, upcoming, localDate } from "./events.js";
@@ -50,6 +51,10 @@ export function initDashboard(app, { weather, bins, agenda, open }) {
     $("dash-shopping").hidden = !items.length;
     $("dash-shopping-text").textContent = `${items.length} article${items.length > 1 ? "s" : ""} : ${items.slice(0, 5).join(", ")}${items.length > 5 ? "…" : ""}`;
 
+    const todo = sortTodos(alive(app.lists.todo || {}).filter((i) => !i.done));
+    $("dash-todo").hidden = !todo.length;
+    $("dash-todo-text").textContent = `${todo.length} tâche${todo.length > 1 ? "s" : ""} : ${todo.slice(0, 4).map((i) => i.name).join(", ")}${todo.length > 4 ? "…" : ""}`;
+
     const next = nextRoutine(app.config, now);
     $("dash-routine").hidden = !next;
     if (next) $("dash-routine-text").textContent =
@@ -57,6 +62,7 @@ export function initDashboard(app, { weather, bins, agenda, open }) {
   }
   $("dash-weather").onclick = () => open("weather");
   $("dash-shopping").onclick = () => open("shopping");
+  $("dash-todo").onclick = () => open("todo");
   $("dash-routine").onclick = () => open("home");
   $("dash-bins-dates").onclick = $("dash-bins-link").onclick = () => open("bins");
   $("dash-agenda-open").onclick = () => open("agenda");
