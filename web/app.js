@@ -7,6 +7,7 @@ import { stable } from "./sync.js";
 import { loadLists, saveLists } from "./store.js";
 import { choices, needsIdentity, personOf } from "./rights.js";
 import { initShopping } from "./shopping.js";
+import { initTodo } from "./todo.js";
 import { initWeather } from "./weather.js";
 import { initMap } from "./map.js";
 import { initContacts } from "./contacts.js";
@@ -310,7 +311,7 @@ function renderSettings() {
   }));
 }
 
-const VIEWS = ["dashboard", "agenda", "home", "shopping", "weather", "map-view", "contacts", "bins", "settings"];
+const VIEWS = ["dashboard", "agenda", "home", "shopping", "todo", "weather", "map-view", "contacts", "bins", "settings"];
 function show(name) {
   view = name;
   binsView?.close();
@@ -344,6 +345,7 @@ function renderView() {
   else if (view === "agenda") agendaView.render();
   else if (view === "weather") { weather.render(); weather.refresh(); }
   else if (view === "shopping") renderShopping();
+  else if (view === "todo") renderTodo();
   else if (view === "map-view") renderMap();
   else if (view === "contacts") renderContacts();
 }
@@ -364,6 +366,7 @@ const shared = {
 };
 const weather = initWeather(shared);
 const renderShopping = initShopping(shared);
+const renderTodo = initTodo(shared);
 const renderMap = initMap(shared);
 const renderContacts = initContacts(shared);
 const binsView = initBins(shared);

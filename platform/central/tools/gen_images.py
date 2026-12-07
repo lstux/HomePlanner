@@ -35,9 +35,9 @@ def array(values, width):
     return ",\n".join("  " + ",".join(values[i:i + width]) for i in range(0, len(values), width))
 
 
-def encode(name, picture):
+def encode(name, picture, colors=128):
     """Palette de couleurs avec transparence : le fond (jour ou nuit) est ajouté à l'affichage."""
-    indexed = imagequant.quantize_pil_image(picture, dithering_level=0.0, max_colors=128)
+    indexed = imagequant.quantize_pil_image(picture, dithering_level=0.0, max_colors=colors)
     raw = indexed.getpalette("RGBA")
     entries = [tuple(raw[i:i + 4]) for i in range(0, len(raw), 4)]
     colors = [f"0x{rgb565(r, g, b):04x}" for r, g, b, _ in entries]
@@ -126,6 +126,23 @@ def tab_icon(kind):
     return picture.resize((size, size), Image.LANCZOS)
 
 
+# Poses des étapes de routine (thème par défaut) : 32 couleurs pour ménager la flash de la C6.
+POSES = ("wake", "eat", "teeth", "bath", "pyjama")
+
+
+def main_poses():
+    chunks, total = [], 0
+    for who in ("fox", "rabbit"):
+        for pose in POSES:
+            picture = Image.open(MASCOTS / "kids" / f"{who}-{pose}.webp").convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
+            text, size = encode(f"{who}-{pose}", picture, 32)
+            chunks.append(text)
+            total += size
+    target = HERE.parent / "src" / "images_poses.h"
+    target.write_text("// Généré par « python3 tools/gen_images.py poses » : ne pas modifier à la main.\n#pragma once\n#include \"draw.h\"\n\n" + "\n".join(chunks))
+    print(f"{len(chunks)} poses, {total} octets")
+
+
 def main():
     chunks, total = [], 0
     for name in NAMES:
@@ -151,4 +168,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main_poses() if sys.argv[1:] == ["poses"] else main()

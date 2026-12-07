@@ -83,27 +83,43 @@ void hpScreenIdle(const HpHome& home) {
   line(272, text, hp_font_medium, t.muted);
 }
 
+// Une ligne d'un seul tenant : police petite, sinon minuscule, sinon coupée avec « … » (jamais rognée au bord).
+void fitLine(int y, std::string text, uint16_t fg) {
+  const HpFont* font = &hp_font_small;
+  if (textWidth(text.c_str(), *font) > LCD_W - 4) font = &hp_font_tiny;
+  if (textWidth(text.c_str(), *font) > LCD_W - 4) {
+    while (text.size() > 1 && textWidth((text + "...").c_str(), *font) > LCD_W - 4) {
+      size_t cut = text.size() - 1;
+      while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) cut--;  // pas au milieu d'un caractère UTF-8
+      text.erase(cut);
+    }
+    text += "...";
+  }
+  drawTextIn(0, LCD_W, y + (hp_font_small.height - font->height) / 2, text.c_str(), *font, fg, hpTheme().bg);
+}
+
 void hpScreenRoutine(int minute, const hpui::RoutineView& view) {
   const HpTheme& t = hpTheme();
   drawFill(t.bg);
   fit(2, view.name.c_str(), t.accent);
-  drawBadge(MIDDLE, 116, 77, t.mascotDisc, mascot(minute % 2, view.mood));
+  drawBadge(MIDDLE, 112, 75, t.mascotDisc, mascot(minute % 2, view.mood, view.pose));
   // Jauge : au milieu « pile poil », à droite l'avance, à gauche le retard (15 min au bord).
   const int percent = hp::gaugePercent(view.slack);
   const uint16_t tone = view.done || view.slack >= 0 ? t.good : view.slack > -5 * 60 ? t.warn : t.late;
-  constexpr int left = 11, width = 150, middle = left + width / 2, y = 201;
+  constexpr int left = 11, width = 150, middle = left + width / 2, y = 192;
   drawRound(left, y, width, 12, 6, t.track, t.bg);
   const int length = percent * (width / 2) / 100;
   drawRect(length < 0 ? middle + length : middle, y, length < 0 ? -length : length, 12, tone);
   drawRect(middle - 1, y - 4, 3, 20, t.text);
   const std::string label = view.done ? "Fini !" : view.passed ? "C'est l'heure" : hpui::gaugeShort(view.slack);
-  fit(218, label.c_str(), tone, hp_font_medium);
+  fit(206, label.c_str(), tone, hp_font_medium);
   char text[16];
   clockText(text, sizeof(text), minute);
-  line(250, text, hp_font_clock, t.text);
-  clockText(text, sizeof(text), view.target_minute);
-  const std::string target = view.target + " " + text;
-  fit(298, target.c_str(), t.muted, hp_font_small);
+  line(233, text, hp_font_clock, t.text);
+  // Dernière étape de la routine, puis son heure : « à 08h22 ».
+  fitLine(277, view.target, t.muted);
+  snprintf(text, sizeof(text), "\xC3\xA0 %02dh%02d", (view.target_minute / 60) % 24, view.target_minute % 60);
+  fitLine(298, text, t.text);
 }
 
 void hpScreenWeather(int minute, const hpui::Forecast& forecast) {

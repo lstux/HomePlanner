@@ -1,6 +1,6 @@
-const CACHE = "homeplanner-pwa-v28";
+const CACHE = "homeplanner-pwa-v29";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./routine.js", "./mascots.js", "./theme.js", "./store.js", "./data.js", "./central.js", "./ota.js", "./pairing.js", "./sync.js",
-  "./dom.js", "./lists.js", "./rights.js", "./shopping.js", "./weather.js", "./map.js", "./geo.js", "./basemaps.js", "./bins.js", "./contacts.js", "./backup.js", "./dashboard.js", "./moments.js", "./events.js", "./agenda.js", "./screens.js",
+  "./dom.js", "./lists.js", "./rights.js", "./shopping.js", "./todo.js", "./weather.js", "./map.js", "./geo.js", "./basemaps.js", "./bins.js", "./contacts.js", "./backup.js", "./dashboard.js", "./moments.js", "./events.js", "./agenda.js", "./screens.js",
   "./vendor/leaflet/leaflet.css", "./vendor/leaflet/leaflet.js",
   "./manifest.webmanifest", "./icons/home-64.png", "./icons/home-192.png", "./icons/home-512.png", "./icons/home-maskable-512.png",
   ...["kids", "friends", "sk-fr"].flatMap((theme) => ["duo-walk", ...["fox", "rabbit"].flatMap((who) => ["content", "bravo", "think", "comfort"].map((mood) => `${who}-${mood}`))].map((name) => `./mascots/${theme}/${name}.webp`))];

@@ -23,6 +23,15 @@ hp::Marks marksOf(const std::string& payload, const std::string& date) {
 
 }  // namespace
 
+Pose poseOfStep(const std::string& id) {
+  if (id == "lever") return POSE_WAKE;
+  if (id == "dej" || id == "repas") return POSE_EAT;
+  if (id == "dents") return POSE_TEETH;
+  if (id == "douche") return POSE_BATH;
+  if (id == "pyjama") return POSE_PYJAMA;
+  return POSE_NONE;
+}
+
 std::vector<RoutineView> routineViews(const hp::Config& config, const std::map<std::string, std::string>& progress,
                                       const Moment& now) {
   std::vector<RoutineView> views;
@@ -47,17 +56,16 @@ std::vector<RoutineView> routineViews(const hp::Config& config, const std::map<s
     view.done = e.state == hp::STATE_DONE;
     view.passed = e.state == hp::STATE_PASSED;
     view.slack = e.slack;
-    if (e.target >= 0 && !view.done) {
-      view.target = routine.steps[e.target].label;
-      view.target_minute = hp::stepTime(routine.steps[e.target], marks);
-    } else {
-      view.target = routine.deadline_label;
-      view.target_minute = routine.deadline;
-    }
+    // On affiche toujours l'étape finale et son heure ; la mascotte, elle, suit l'étape en cours.
+    view.target = routine.deadline_label;
+    view.target_minute = routine.deadline;
     view.mood = view.done || e.state == hp::STATE_EARLY ? BRAVO
                 : e.state == hp::STATE_ONTIME           ? CONTENT
                 : e.state == hp::STATE_TIGHT            ? THINK
                                                         : COMFORT;
+    if (!view.done && (e.state == hp::STATE_EARLY || e.state == hp::STATE_ONTIME) && e.next >= 0 &&
+        e.next < static_cast<int>(routine.steps.size()))
+      view.pose = poseOfStep(routine.steps[e.next].id);
     views.push_back(view);
   }
   return views;
