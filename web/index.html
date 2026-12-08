@@ -155,8 +155,11 @@
     <h1>Météo · <span id="weather-place"></span></h1>
     <div id="weather-body">
       <section class="mascot-zone"><p id="weather-advice" class="speech"></p><img id="weather-mascot" class="mascot" alt="" width="200" height="200"></section>
-      <section class="panel center"><strong id="weather-now" class="big"></strong><p id="weather-feel"></p></section>
-      <ul id="weather-days" class="forecast"></ul>
+      <section class="panel center weather-now"><strong id="weather-now" class="big"></strong><p id="weather-feel"></p>
+        <ul id="weather-facts" class="facts"></ul></section>
+      <section id="weather-hours-panel" class="panel"><h2>Prochaines heures</h2><div id="weather-hours" class="hours" tabindex="0" aria-label="Prévision heure par heure, à faire défiler"></div>
+        <p id="weather-rain" class="muted"></p></section>
+      <section id="weather-week"><h2>Les 7 prochains jours</h2><ul id="weather-days" class="forecast"></ul></section>
       <p class="credit">Données : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>
     </div>
     <p id="weather-error" role="status"></p>
