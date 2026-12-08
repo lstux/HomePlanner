@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [waveshare-c6, lilygo-t-hmi]
+        board: [waveshare-c6, lilygo-t-hmi, onx3248g035]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

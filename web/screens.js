@@ -5,7 +5,7 @@ export const MAX_WINDOWS = 6;
 export const DEFAULT_DELAY = 30;
 export const defaultWindow = () => ({ from: "21:00", to: "06:30" });
 
-export const hasDashboard = (board) => board === "lilygo-t-hmi";
+export const hasDashboard = (board) => board === "lilygo-t-hmi" || board === "onx3248g035";
 // La principale a la clé « primary » ; un satellite, son nom dans la liste des appareils.
 export const screenKey = (device) => (device ? device.name : "primary");
 

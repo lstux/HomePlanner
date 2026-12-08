@@ -17,6 +17,7 @@ test("versions : lecture et comparaison", () => {
 test("cartes et réseau local", () => {
   assert.equal(boardDir("waveshare-c6"), "c6");
   assert.equal(boardDir("lilygo-t-hmi"), "thmi");
+  assert.equal(boardDir("onx3248g035"), "onx3248");
   assert.equal(boardDir("autre"), "");
   assert.deepEqual(lanOptions(new URL("http://192.168.1.4/x"), "https:"), { targetAddressSpace: "local" });
   assert.deepEqual(lanOptions(new URL("http://localhost:8080/x"), "https:"), {});

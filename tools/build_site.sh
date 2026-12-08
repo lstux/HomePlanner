@@ -53,6 +53,7 @@ JSON
 }
 central waveshare-c6 flash/c6 "Home - centrale ESP32-C6" ESP32-C6 0
 central lilygo-t-hmi flash/thmi "Home - centrale T-HMI" ESP32-S3 0
+central onx3248g035 flash/onx3248 "Home - centrale ONX3248G035" ESP32-S3 0
 # Montre : fichiers préparés par tools/watch_flash.py, un dossier par version.
 mkdir -p _site/flash/watch
 if [ -d _watch ]; then

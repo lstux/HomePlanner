@@ -19,7 +19,7 @@ test("réglages propres à chaque centrale, liste vide : jamais éteint", () => 
 test("clés, cartes et libellés", () => {
   assert.equal(screenKey(null), "primary");
   assert.equal(screenKey({ name: "Centrale 1a2b" }), "Centrale 1a2b");
-  assert.ok(hasDashboard("lilygo-t-hmi") && !hasDashboard("waveshare-c6"));
+  assert.ok(hasDashboard("lilygo-t-hmi") && hasDashboard("onx3248g035") && !hasDashboard("waveshare-c6"));
   assert.deepEqual([10, 30, 60, 120].map(delayLabel), ["10 s", "30 s", "1 min", "2 min"]);
   assert.equal(windowProblem({ from: "21:00", to: "06:30" }), "");
   assert.ok(windowProblem({ from: "", to: "06:30" }) && windowProblem({ from: "08:00", to: "08:00" }));
