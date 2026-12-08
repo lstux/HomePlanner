@@ -1,4 +1,4 @@
-const CACHE = "homeplanner-pwa-v29";
+const CACHE = "homeplanner-pwa-v30";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./routine.js", "./mascots.js", "./theme.js", "./store.js", "./data.js", "./central.js", "./ota.js", "./pairing.js", "./sync.js",
   "./dom.js", "./lists.js", "./rights.js", "./shopping.js", "./todo.js", "./weather.js", "./map.js", "./geo.js", "./basemaps.js", "./bins.js", "./contacts.js", "./backup.js", "./dashboard.js", "./moments.js", "./events.js", "./agenda.js", "./screens.js",
   "./vendor/leaflet/leaflet.css", "./vendor/leaflet/leaflet.js",

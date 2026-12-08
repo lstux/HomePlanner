@@ -6,8 +6,9 @@ One common core (`src/`) and one folder per board (`boards/<board>/`):
 |---|---|---|---|
 | `waveshare-c6` — Waveshare ESP32-C6-LCD-1.47 | 172×320 portrait, SPI | BOOT button | `flash/` (menu « Appareil ») |
 | `lilygo-t-hmi` — LilyGo T-HMI (ESP32-S3) | 320×240 landscape, 8-bit parallel | touch + BOOT button | `flash/` (menu « Appareil ») |
+| `onx3248g035` — Open Nextion ONX3248G035 (ESP32-S3) | 480×320 landscape, SPI (view 320×240 centred) | touch + BOOT button | `flash/` (menu « Appareil ») |
 
-Status: both boards run; the T-HMI dashboard (0.16.0) has only been checked with the screen tests on a PC.
+Status: the C6 and the T-HMI run; the T-HMI dashboard (0.16.0) and the ONX3248G035 (0.19.0) have only been checked with the screen tests on a PC and a build.
 
 Build: `pio run -d platform/central -e <env>`. Screen tests on a PC: `tests/run_screen_tests.sh <ArduinoJson.h folder> [image folder]` (also runs the dashboard logic tests).
 
@@ -18,6 +19,12 @@ Build: `pio run -d platform/central -e <env>`. Screen tests on a PC: `tests/run_
 3. `boards/<name>/partitions.csv` and an `[env:…]` in `platformio.ini`; add it to `.github/workflows/central.yml` and `tools/build_site.sh`.
 
 The core picks the layout from the screen shape (`screen.cpp` portrait; `screen_wide.cpp` landscape information and pairing screens, `screen_dash.cpp` landscape touch dashboard). Both assume at least 172×320 or 320×240; another size needs a layout check with the screen tests.
+
+## Open Nextion ONX3248G035
+
+3.5″ 320×480 ST7796 on SPI, CST826 capacitive touch and PCF8574 expander on I2C (the expander drives the screen reset), microSD in SD/MMC 1-bit, 16 MB flash and 8 MB PSRAM (same partitions as the T-HMI). Pins come from the [vendor repository](https://github.com/OpenNextion/OpenNextion-SKU-ONX3248G035) (`Example Programs`).
+
+The screen is used in landscape (480×320), but the layouts are drawn for 320×240: the existing dashboard is shown in the middle, with a black border (`VIEW_X`, `VIEW_Y` in `board_config.h`; a touch on the border is ignored). A native 480×320 layout comes later. `LCD_MADCTL` sets the orientation (`0xE8` to turn it 180°); the touch coordinates follow it. Any board can be the primary or a satellite: the role is chosen at run time (pairing, `promote`).
 
 ## LilyGo T-HMI
 
@@ -79,7 +86,7 @@ Missing or damaged SD/journal storage no longer prevents Wi-Fi setup, HTTP diagn
 - `POST /api/v1/devices/revoke` `{"id"}` (token): remove a device (yourself; an admin any device; an adult only devices without adult rights)
 - `GET /api/v1/sync/snapshot` (device token; carries `me` — this device's identity and rights — and `pending`)
 - `POST /api/v1/sync/push` (device token; `config` and the `contacts`, `places`, `bins` lists need adult rights, otherwise the command's result is `forbidden`; 1 to 4 commands, entity types `config`, `progress` and `list` (ids `shopping`, `contacts`, `places`), payload string up to 12 KiB)
-- **Updates from the site:** each central reads `https://lstux.github.io/HomePlanner/flash/<dir>/manifest.json` (`HP_UPDATE_BASE`, `<dir>` = `c6` or `thmi`; `ota.md5` and `ota.size` added by `tools/build_site.sh`) 90 s after boot then once a day. `GET /api/v1/update` returns `{current, latest, available, auto, pending, rolled_back, error}` (`?check=1` reads the site now; the same object is in `/health` as `update`). `POST /api/v1/update` (same rights as `/ota`) answers 202, then the central downloads `firmware.bin` over HTTPS into its other slot and restarts; the app uses it and falls back to `/ota` for firmware older than 0.17. With `updates.auto` in the family config (admin checkbox in the app), each central installs between 03:00 and 04:30 (minute picked from its MAC, one try per night). After any update (site or `/ota`) the new firmware must reach Wi-Fi within 3 min, otherwise (or if it crashes before) the chip goes back to the previous one; a version that went back is never installed again at night. Serial: `update-check`, `update`. The info screen shows the version and the one available.
+- **Updates from the site:** each central reads `https://lstux.github.io/HomePlanner/flash/<dir>/manifest.json` (`HP_UPDATE_BASE`, `<dir>` = `c6`, `thmi` or `onx3248`; `ota.md5` and `ota.size` added by `tools/build_site.sh`) 90 s after boot then once a day. `GET /api/v1/update` returns `{current, latest, available, auto, pending, rolled_back, error}` (`?check=1` reads the site now; the same object is in `/health` as `update`). `POST /api/v1/update` (same rights as `/ota`) answers 202, then the central downloads `firmware.bin` over HTTPS into its other slot and restarts; the app uses it and falls back to `/ota` for firmware older than 0.17. With `updates.auto` in the family config (admin checkbox in the app), each central installs between 03:00 and 04:30 (minute picked from its MAC, one try per night). After any update (site or `/ota`) the new firmware must reach Wi-Fi within 3 min, otherwise (or if it crashes before) the chip goes back to the previous one; a version that went back is never installed again at night. Serial: `update-check`, `update`. The info screen shows the version and the one available.
 - `POST /api/v1/ota` multipart field `firmware`, header `X-HomePlanner-OTA` (service token) or `X-HomePlanner-Key` of an admin phone. A satellite asks the primary whether the key belongs to an admin. The app (⚙️ → Appareils) offers « Mettre à jour » when the site publishes a newer `flash/<board>/firmware.bin`, uploads it to the primary or to a satellite's address, then waits for `/api/v1/health` to report the new version.
 - `GET /` or `/_cfg` setup portal (setup AP only)
 
