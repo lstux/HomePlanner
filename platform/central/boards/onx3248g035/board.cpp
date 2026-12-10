@@ -1,6 +1,6 @@
 // Open Nextion ONX3248G035 : écran ST7796 en SPI, tactile CST826 et expandeur PCF8574 sur I2C, microSD en SD/MMC un bit.
 // Séquence d'initialisation et brochage repris des exemples du fabricant (OpenNextion/OpenNextion-SKU-ONX3248G035).
-// L'écran est en paysage 480x320 ; le tronc commun dessine une vue 320x240, posée au centre (VIEW_X, VIEW_Y).
+// L'écran est en paysage 480x320 ; le tronc commun dessine une vue de la même taille (VIEW_X, VIEW_Y nuls).
 #include "board.h"
 #include <Wire.h>
 #include <string.h>

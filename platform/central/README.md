@@ -6,7 +6,7 @@ One common core (`src/`) and one folder per board (`boards/<board>/`):
 |---|---|---|---|
 | `waveshare-c6` — Waveshare ESP32-C6-LCD-1.47 | 172×320 portrait, SPI | BOOT button | `flash/` (menu « Appareil ») |
 | `lilygo-t-hmi` — LilyGo T-HMI (ESP32-S3) | 320×240 landscape, 8-bit parallel | touch + BOOT button | `flash/` (menu « Appareil ») |
-| `onx3248g035` — Open Nextion ONX3248G035 (ESP32-S3) | 480×320 landscape, SPI (view 320×240 centred) | touch + BOOT button | `flash/` (menu « Appareil ») |
+| `onx3248g035` — Open Nextion ONX3248G035 (ESP32-S3) | 480×320 landscape, SPI (full-screen layout) | touch + BOOT button | `flash/` (menu « Appareil ») |
 
 Status: the C6 and the T-HMI run; the T-HMI dashboard (0.16.0) and the ONX3248G035 (0.19.0) have only been checked with the screen tests on a PC and a build.
 
