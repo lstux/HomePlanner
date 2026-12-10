@@ -5,6 +5,7 @@
 
 struct HpStatus {
   bool sd = false, journal = false, ap = false;
+  const char* apPass = "";  // point d'accès : mot de passe à afficher (par défaut) ; vide : réseau ouvert ; nul : personnalisé, caché
   bool satellite = false, primaryOk = false;  // satellite : lit les données d'une autre centrale (primary : son adresse)
   const char* primary = "";
   const char* ip = "";

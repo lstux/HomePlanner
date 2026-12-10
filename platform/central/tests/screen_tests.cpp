@@ -375,7 +375,10 @@ int main(int argc, char** argv) {
   hpScreenInfo(s); save("infos-mise-a-jour");
   s.update = "";
   s.ap = true; s.sd = false; s.ip = "192.168.4.1"; s.wifi = "HomePlanner-1A2B";
-  hpScreenInfo(s); save("configuration");
+  s.apPass = "";  hpScreenInfo(s); save("configuration");
+  s.apPass = "homeplan1"; hpScreenInfo(s); save("configuration-mdp");
+  s.apPass = nullptr; hpScreenInfo(s); save("configuration-perso");
+  s.apPass = "";
   hpScreenPairing("ABCD2345"); save("appairage");
   hpScreenMessage("Wi-Fi", "Connexion..."); save("demarrage");
   hpScreenMessage("Je rejoins la maison", "Accepte sur la centrale (BOOT)"); save("rejoindre");
