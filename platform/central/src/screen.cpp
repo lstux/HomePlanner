@@ -30,6 +30,11 @@ void hpScreenInfo(const HpStatus& s) {
     char address[40];
     snprintf(address, sizeof(address), "%s.local", s.host);
     fit(124, address, t.muted, hp_font_small);
+  } else if (s.apPass) {
+    char pass[48];
+    if (s.apPass[0]) snprintf(pass, sizeof(pass), "MDP : %s", s.apPass);
+    else snprintf(pass, sizeof(pass), "Réseau ouvert");
+    fit(124, pass, t.accent, hp_font_small);
   }
   if (s.satellite) {
     line(150, s.primaryOk ? "Satellite : relié" : "Satellite : attente", hp_font_small, s.primaryOk ? t.good : t.warn);

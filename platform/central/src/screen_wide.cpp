@@ -46,6 +46,11 @@ void hpScreenInfo(const HpStatus& s) {
     else snprintf(version, sizeof(version), "Version %s", s.version);
     drawTextIn(0, HALF, SY(93), address, F_SMALL, t.muted, t.bg);
     drawTextIn(RIGHT, HALF, SY(93), version, F_SMALL, s.update[0] ? t.warn : t.muted, t.bg);
+  } else if (s.apPass) {
+    char pass[48];
+    if (s.apPass[0]) snprintf(pass, sizeof(pass), "Mot de passe : %s", s.apPass);
+    else snprintf(pass, sizeof(pass), "Réseau ouvert");
+    fit(SY(93), pass, t.accent, F_SMALL);
   }
   if (s.satellite) {
     fit(SY(114), s.primaryOk ? "Satellite : relié" : "Satellite : en attente", s.primaryOk ? t.good : t.warn, F_SMALL);
