@@ -55,7 +55,7 @@ The Pages site serves one flash page, `flash/`, with a device menu fed by `web/f
 The firmware initializes the display first, then attempts the saved Wi-Fi networks. If none are configured or reachable, it starts a setup access point:
 
 - SSID: `HomePlanner-XXXX` (suffix derived from the board MAC)
-- Prototype password: `homeplan1`
+- Password: none (open network) while no Wi-Fi is saved; afterwards `homeplan1` by default, shown on the info screen, or the one chosen in the portal (8+ characters; hidden from the screen; BOOT 5 s clears Wi-Fi and resets it)
 - Portal: `http://192.168.4.1/` (also `http://192.168.4.1/_cfg`)
 
 Connect a phone or PC to that network, enter the home Wi-Fi SSID and password, then save. The device stores up to five networks in NVS and restarts. The setup AP password is currently a shared prototype default; this must be made configurable before wider deployment.
@@ -110,7 +110,7 @@ The T-HMI (16 MB) has two 6.25 MiB application slots. The C6 4 MB layout has two
 
 ## Security / prototype limitations
 
-- Setup AP currently uses the shared prototype password `homeplan1`; do not use this firmware on an untrusted or shared radio environment.
+- The setup AP is open on first setup, then uses the default password `homeplan1` unless you change it in the portal; do not use this firmware on an untrusted or shared radio environment.
 - Tokens travel over plain HTTP; roles are enforced by the central, but anyone with physical access to the central can become admin with the BOOT button. Keep the device on a trusted LAN; do not port-forward it.
 - Contacts (names, phone numbers, places) travel over plain HTTP and are stored unencrypted on the SD card.
 - The SD journal is compacted automatically (docs/persistence-journal.md); `/api/v1/health` reports `journal_bytes` and `journal_generation`. Not yet tried on the board. Do not go back to 0.4.0 once a compaction has happened.
