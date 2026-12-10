@@ -9,6 +9,17 @@
 #include "screen.h"
 
 namespace {
+// Dispositions en paysage : dessinées pour 320x240, elles s'étendent à une plus grande dimension (480x320) par proportion
+// (SX, SY), avec une police plus grande d'un cran. Sur 320x240 tout reste exactement à sa place.
+constexpr bool WIDE = LCD_W >= 400;
+constexpr int SX(int v) { return v * LCD_W / 320; }
+constexpr int SY(int v) { return v * LCD_H / 240; }
+const HpFont& F_TINY = WIDE ? hp_font_small : hp_font_tiny;
+const HpFont& F_SMALL = WIDE ? hp_font_medium : hp_font_small;
+const HpFont& F_MEDIUM = WIDE ? hp_font_large : hp_font_medium;
+const HpFont& F_LARGE = hp_font_large;
+const HpFont& F_DIGITS = WIDE ? hp_font_clock : hp_font_digits;
+
 // Pose de l'étape en cours si elle existe, sinon l'humeur.
 inline const HpImage& mascot(bool rabbit, hpui::Mood mood, hpui::Pose pose = hpui::POSE_NONE) {
   static const HpImage* const poses[2][6] = {

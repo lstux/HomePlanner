@@ -273,13 +273,13 @@ static void testDash() {
   const char* const names[] = {"Lait", "Pain complet de la boulangerie", "Pommes", "Pâtes", "Œufs", "Café", "Riz", "Savon", "Sel", "Thé"};
   for (int i = 0; i < 10; ++i) d.shopping.push_back({std::to_string(i), names[i], i >= 8});
   hpDashDraw(d); save("accueil");
-  assert(hpDashHit(30, 220).action == ACT_TAB && hpDashHit(30, 220).arg == dash::HOME);
-  assert(hpDashHit(290, 220).arg == dash::MORE);
+  assert(hpDashHit(30*LCD_W/320, 220*LCD_H/240).action == ACT_TAB && hpDashHit(30*LCD_W/320, 220*LCD_H/240).arg == dash::HOME);
+  assert(hpDashHit(290*LCD_W/320, 220*LCD_H/240).arg == dash::MORE);
   assert(find(ACT_TAB, dash::WEATHER) && find(ACT_TAB, dash::AGENDA) && find(ACT_TAB, dash::SHOPPING) && !find(ACT_BINS, 0));
-  assert(hpDashHit(60, 100).action == ACT_NONE);  // l'heure et la mascotte ne font rien
+  assert(hpDashHit(60*LCD_W/320, 100*LCD_H/240).action == ACT_NONE);  // l'heure et la mascotte ne font rien
   d.bins = BINS_DUE; d.binsWhen = "Ce soir"; d.binsNames = "Tri + Ordures";
   hpDashDraw(d); save("accueil-poubelles");
-  assert(hpDashHit(220, 170).action == ACT_BINS);
+  assert(hpDashHit(220*LCD_W/320, 170*LCD_H/240).action == ACT_BINS);
   d.bins = BINS_DONE; hpDashDraw(d); save("accueil-sorties");
   HpDash empty;
   hpDashDraw(empty); save("accueil-sans-heure");
@@ -318,7 +318,7 @@ static void testDash() {
   assert(find(ACT_STEP, 0, 0) && find(ACT_STEP, 0, 2) && !find(ACT_STEP, 0, 3) && find(ACT_STEP, 1, 1) && find(ACT_PAGE, 1));
   d.bins = BINS_DUE;
   hpDashDraw(d); save("routine-poubelles");
-  assert(hpDashHit(290, 10).action == ACT_BINS);
+  assert(hpDashHit(290*LCD_W/320, 10*LCD_H/240).action == ACT_BINS);
   d.page = 1;
   assert(hpDashDraw(d) == 1 && find(ACT_STEP, 2, 0)); save("routine-3e");
   d.routine.columns.resize(1); d.page = 0; d.live = false; d.bins = BINS_NONE;
@@ -396,14 +396,14 @@ int main(int argc, char** argv) {
 #endif
   hpSetNight(false);
 #if LCD_W > LCD_H
-  assert(hpTapZone(hpui::INFO, false, 40, 210) == hpui::TAP_CODE);
-  assert(hpTapZone(hpui::FAULT, false, 160, 235) == hpui::TAP_SCREEN_OFF);
-  assert(hpTapZone(hpui::INFO, false, 300, 210) == hpui::TAP_ELSEWHERE);
-  assert(hpTapZone(hpui::INFO, false, 40, 100) == hpui::TAP_ELSEWHERE);
-  assert(hpTapZone(hpui::INFO, true, 40, 210) == hpui::TAP_ELSEWHERE);
-  assert(hpTapZone(hpui::IDLE, false, 40, 210) == hpui::TAP_ELSEWHERE);
+  assert(hpTapZone(hpui::INFO, false, 40*LCD_W/320, 210*LCD_H/240) == hpui::TAP_CODE);
+  assert(hpTapZone(hpui::FAULT, false, 160*LCD_W/320, 235*LCD_H/240) == hpui::TAP_SCREEN_OFF);
+  assert(hpTapZone(hpui::INFO, false, 300*LCD_W/320, 210*LCD_H/240) == hpui::TAP_ELSEWHERE);
+  assert(hpTapZone(hpui::INFO, false, 40*LCD_W/320, 100*LCD_H/240) == hpui::TAP_ELSEWHERE);
+  assert(hpTapZone(hpui::INFO, true, 40*LCD_W/320, 210*LCD_H/240) == hpui::TAP_ELSEWHERE);
+  assert(hpTapZone(hpui::IDLE, false, 40*LCD_W/320, 210*LCD_H/240) == hpui::TAP_ELSEWHERE);
 #else
-  assert(hpTapZone(hpui::INFO, false, 40, 210) == hpui::TAP_ELSEWHERE);
+  assert(hpTapZone(hpui::INFO, false, 40*LCD_W/320, 210*LCD_H/240) == hpui::TAP_ELSEWHERE);
 #endif
   puts("screen tests OK (" HP_BOARD_ID ")");
   return 0;

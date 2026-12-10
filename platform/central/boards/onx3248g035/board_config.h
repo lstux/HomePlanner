@@ -1,18 +1,17 @@
 // Open Nextion ONX3248G035 (ITEAD, série Genius) : ESP32-S3R8 (16 Mo de flash, 8 Mo de PSRAM), écran ST7796 3,5" 320x480 en SPI,
 // tactile capacitif CST826 sur I2C, microSD en SD/MMC un bit, bouton BOOT. Brochage : dépôt OpenNextion/OpenNextion-SKU-ONX3248G035.
-// L'écran est utilisé en paysage (480x320). Pour l'instant la mise en page existante (320x240) s'affiche au centre, bordée de noir ;
-// une mise en page native viendra une fois la carte validée sur le matériel.
+// L'écran est utilisé en paysage, sur toute sa surface (480x320) : la mise en page est celle du 320x240, mise à l'échelle.
 #pragma once
 #define HP_BOARD_ID "onx3248g035"
 #define HP_UPDATE_DIR "onx3248"  // dossier du firmware sur le site (flash/onx3248)
 #define HP_BOARD_NAME "Open Nextion ONX3248G035"
-// Vue logique lue par le tronc commun : 320x240, au centre de l'écran physique.
-#define LCD_W 320
-#define LCD_H 240
+// Vue logique lue par le tronc commun : tout l'écran physique.
+#define LCD_W 480
+#define LCD_H 320
 #define HP_HAS_TOUCH 1
 #define HP_PIN_BUTTON 0
 #define SD_MOUNT "/sd"
-// Écran physique (paysage) et position de la vue.
+// Écran physique (paysage) ; la vue le recouvre entièrement (décalage nul).
 #define PANEL_W 480
 #define PANEL_H 320
 #define VIEW_X ((PANEL_W - LCD_W) / 2)
