@@ -1,5 +1,8 @@
 #include "env.h"
 
+// Seules les cartes avec capteur (HP_HAS_ENV) embarquent ce pilote.
+#if HP_HAS_ENV
+
 #include <initializer_list>
 #include <math.h>
 
@@ -251,3 +254,5 @@ Reading Sensor::readBme680(Bus& bus) {
 }
 
 }  // namespace hpenv
+
+#endif  // HP_HAS_ENV
