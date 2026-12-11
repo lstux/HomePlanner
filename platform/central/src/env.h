@@ -1,5 +1,5 @@
 // Capteurs d'ambiance Bosch sur I2C : BMP180, BMP280, BME280 et BME680/688 (température, pression, humidité).
-// Logique portable, testée sur ordinateur avec un faux bus ; la lecture réelle (Wire) est dans env_wire.h.
+// Logique portable, testée sur ordinateur avec un faux bus ; la lecture réelle (Wire) est dans le dossier de la carte (env_bus.cpp).
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -61,3 +61,8 @@ class Sensor {
 };
 
 }  // namespace hpenv
+
+#if HP_HAS_ENV
+// Bus I2C de la carte (défini dans son dossier).
+hpenv::Bus& boardEnvBus();
+#endif

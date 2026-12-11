@@ -1,7 +1,9 @@
 // Bus I2C réel (Wire) pour les capteurs d'ambiance : le bus est déjà démarré par la carte (tactile, expandeur).
-#pragma once
+// Dans le dossier de la carte : PlatformIO ajoute les bibliothèques d'après les #include sans lire les #if, donc
+// <Wire.h> ne doit pas apparaître dans le tronc commun (la C6 embarquerait Wire pour rien : +35 Ko).
 #include <Arduino.h>
 #include <Wire.h>
+#include "board_config.h"
 #include "env.h"
 
 struct WireBus : hpenv::Bus {
@@ -21,3 +23,8 @@ struct WireBus : hpenv::Bus {
   }
   void wait(uint32_t ms) override { delay(ms); }
 };
+
+hpenv::Bus& boardEnvBus() {
+  static WireBus bus;
+  return bus;
+}

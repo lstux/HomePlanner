@@ -22,9 +22,6 @@
 #include "bins.h"
 #include "update.h"
 #include "env.h"
-#if HP_HAS_ENV
-#include "env_wire.h"
-#endif
 #if HP_HAS_TOUCH
 #include "screen_dash.h"
 #endif
@@ -57,7 +54,7 @@ void pollEnv(){
   const uint32_t now=millis();
   if(envTried&&now-envAt<(envFound?60000u:30000u))return;
   envTried=true;envAt=now;
-  WireBus bus;
+  hpenv::Bus& bus=boardEnvBus();
   if(!envFound){envFound=envSensor.begin(bus);if(envFound)Serial.printf("[ENV] %s found\n",hpenv::chipName(envSensor.chip()));}
   if(!envFound)return;
   const hpenv::Reading r=envSensor.read(bus);
@@ -340,7 +337,11 @@ void setup(){boardPower();delay(250);Serial.begin(115200);uint32_t wait=millis()
     else startMdns();
     startHttp();drawScreen();
   }else startAp();Serial.println("[READY] s=status, compact, key, newkey, x=clear Wi-Fi, ota-token <secret>, devices, unpair-all, peer-forget, promote");}
-void loop(){if(apMode)dns.processNextRequest();if(httpStarted)server.handleClient();maintainJournal();handleButton();hpPeerTick(!apMode&&WiFi.status()==WL_CONNECTED);if(hpPeerGaveUp()){hpHost=hpConfig.hostname;startMdns();shown="";}
+void loop(){
+#if HP_HAS_ENV
+  pollEnv();
+#endif
+  if(apMode)dns.processNextRequest();if(httpStarted)server.handleClient();maintainJournal();handleButton();hpPeerTick(!apMode&&WiFi.status()==WL_CONNECTED);if(hpPeerGaveUp()){hpHost=hpConfig.hostname;startMdns();shown="";}
 #if HP_HAS_TOUCH
 handleTouch();
 #endif
