@@ -75,7 +75,7 @@ Routine routine(const std::string& familyJson, const std::map<std::string, std::
 std::string markStep(const std::string& payload, const std::string& date, const std::string& step, bool done, int64_t nowMs);
 
 // ---------- Navigation ----------
-enum Tab { HOME, AGENDA, ROUTINE, SHOPPING, MORE, WEATHER };
+enum Tab { HOME, AGENDA, ROUTINE, SHOPPING, MORE, WEATHER, TODO };
 
 class Navigation {
  public:

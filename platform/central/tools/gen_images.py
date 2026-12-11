@@ -120,6 +120,21 @@ def tab_icon(kind):
         line([(1, 3), (4, 3), (6, 13), (15, 13), (18, 6), (5, 6)])
         ring(5, 15, 9, 19)
         ring(12, 15, 16, 19)
+    elif kind == "weather":
+        # Nuage : forme pleine, puis le même creusé de 2 px.
+        def cloud(grow, fill):
+            for cx, cy, r in ((6.5, 12.5, 4.5), (11, 8.5, 5.5), (15, 12.5, 3.8)):
+                d.ellipse(p([(cx - r + grow, cy - r + grow), (cx + r - grow, cy + r - grow)]), fill=fill)
+            d.rectangle(p([(6.5 + (grow and 1), 11 if grow else 12), (15 - (grow and 1), 17 - grow)]), fill=fill)
+        cloud(0, white)
+        cloud(2, (0, 0, 0, 0))
+    elif kind == "todo":
+        line([(2, 5), (4, 7), (7, 3)])
+        line([(10, 5), (18, 5)])
+        line([(2, 11), (4, 13), (7, 9)])
+        line([(10, 11), (18, 11)])
+        d.rounded_rectangle(p([(2.5, 15), (6.5, 19)]), radius=1 * k, outline=white, width=int(1.5 * k))
+        line([(10, 17), (18, 17)])
     else:
         for x in (4, 10, 16):
             d.ellipse(p([(x - 2, 8), (x + 2, 12)]), fill=white)
@@ -150,6 +165,21 @@ def main_poses():
     print(f"{len(chunks)} poses, {total} octets")
 
 
+def main_tabs():
+    """Ajoute les pictogrammes d'onglets absents d'images.h sans toucher au reste (les mascottes ont changé de dossier depuis)."""
+    target = HERE.parent / "src" / "images.h"
+    text = target.read_text()
+    added = 0
+    for kind in ("weather", "todo"):
+        if f"img_tab_{kind}" in text:
+            continue
+        chunk, size = encode(f"tab-{kind}", tab_icon(kind))
+        text = text.rstrip("\n") + "\n\n" + chunk
+        added += size
+    target.write_text(text if text.endswith("\n") else text + "\n")
+    print(f"pictogrammes ajoutés : {added} octets")
+
+
 def main():
     chunks, total = [], 0
     for name in NAMES:
@@ -164,7 +194,7 @@ def main():
     # Tableau de bord des écrans tactiles : mascottes et ciel en plus petit, pictogrammes des onglets.
     small = [(f"{who}-small", Image.open(MASCOTS / f"{who}-content.webp").convert("RGBA").resize((96, 96), Image.LANCZOS)) for who in ("fox", "rabbit")]
     small += [(f"mini-{kind}", weather_icon(kind).resize((32, 32), Image.LANCZOS)) for kind in SKIES]
-    small += [(f"tab-{kind}", tab_icon(kind)) for kind in ("home", "agenda", "check", "cart", "more")]
+    small += [(f"tab-{kind}", tab_icon(kind)) for kind in ("home", "agenda", "check", "cart", "more", "weather", "todo")]
     for name, picture in small:
         text, size = encode(name, picture)
         chunks.append(text)
@@ -176,4 +206,4 @@ def main():
 
 if __name__ == "__main__":
     import sys
-    main_poses() if sys.argv[1:] == ["poses"] else main()
+    main_poses() if sys.argv[1:] == ["poses"] else main_tabs() if sys.argv[1:] == ["tabs"] else main()

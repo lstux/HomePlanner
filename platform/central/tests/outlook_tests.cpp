@@ -45,7 +45,6 @@ int main() {
     assert(o.known && o.temp == 12 && o.feels == 9 && o.humidity == 82 && o.pressure == 1012 && o.wind == 18 && o.gust == 40);
     assert(o.direction == 230 && o.sky == hpui::RAIN && o.day);
     // heures : la première est celle de la mesure, même si la réponse commence à minuit
-    fprintf(stderr, "hours=%zu first=%d\n", o.hours.size(), o.hours.empty() ? -1 : o.hours[0].hour);
     assert(o.hours.size() == 14u);
     assert(o.hours[0].hour == 10 && o.hours[0].temp == 5 && o.hours[0].pop == 30 && o.hours[0].sky == hpui::RAIN);
     assert(o.hours[13].hour == 23 && o.hours[13].sky == hpui::CLOUD);

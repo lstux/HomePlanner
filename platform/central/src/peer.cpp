@@ -209,6 +209,7 @@ void readPrimary() {
   String answer;
   String path = "/api/v1/sync/snapshot?types=config,progress,list:bins,list:shopping";
 #if HP_HAS_TOUCH
+  path += ",list:todo";
   for (int i = 0; i < 8; ++i) path += String(",list:events") + i;
 #endif
   const int code = call(address, path.c_str(), "GET", "", answer, token);
@@ -248,6 +249,7 @@ void readPrimary() {
     else if (!strcmp(type, "progress")) next.progress[id] = payload;
     else if (!strcmp(type, "list") && !strcmp(id, "bins")) next.bins = payload;
     else if (!strcmp(type, "list") && !strcmp(id, "shopping")) next.shopping = payload;
+    else if (!strcmp(type, "list") && !strcmp(id, "todo")) next.todo = payload;
     else if (!strcmp(type, "list") && !strncmp(id, "events", 6)) next.events[id] = payload;
   }
   next.known = true;
@@ -270,11 +272,11 @@ bool hpPeerAdminCheck(const char* phoneKey) {
 bool hpPeerUpdate(const char* type, const char* id, const std::function<std::string(const std::string&)>& change) {
   if (state != PEER_SATELLITE || !mirror.known) return false;
   const bool progress = !strcmp(type, "progress");
-  if (!progress && strcmp(id, "bins") && strcmp(id, "shopping")) return false;
+  if (!progress && strcmp(id, "bins") && strcmp(id, "shopping") && strcmp(id, "todo")) return false;
   const std::string key = std::string(type) + ":" + id;
   static uint32_t counter = 0;
   for (int attempt = 0; attempt < 2; ++attempt) {
-    std::string& current = progress ? mirror.progress[id] : strcmp(id, "bins") ? mirror.shopping : mirror.bins;
+    std::string& current = progress ? mirror.progress[id] : !strcmp(id, "bins") ? mirror.bins : !strcmp(id, "todo") ? mirror.todo : mirror.shopping;
     const uint32_t revision = mirror.revisions.count(key) ? mirror.revisions[key] : 0;
     const std::string payload = change(current);
     DynamicJsonDocument push(payload.size() + 512);

@@ -274,8 +274,14 @@ static void testDash() {
   for (int i = 0; i < 10; ++i) d.shopping.push_back({std::to_string(i), names[i], i >= 8});
   hpDashDraw(d); save("accueil");
   assert(hpDashHit(30*LCD_W/320, 220*LCD_H/240).action == ACT_TAB && hpDashHit(30*LCD_W/320, 220*LCD_H/240).arg == dash::HOME);
-  assert(hpDashHit(290*LCD_W/320, 220*LCD_H/240).arg == dash::MORE);
-  assert(find(ACT_TAB, dash::WEATHER) && find(ACT_TAB, dash::AGENDA) && find(ACT_TAB, dash::SHOPPING) && !find(ACT_BINS, 0));
+  // Sept onglets, dans l'ordre : Accueil, Météo, Agenda, Routine, Courses, À faire, Plus.
+  const dash::Tab order[] = {dash::HOME, dash::WEATHER, dash::AGENDA, dash::ROUTINE, dash::SHOPPING, dash::TODO, dash::MORE};
+  for (int i = 0; i < 7; ++i) {
+    const HpHit tab = hpDashHit((i * 320 / 7 + 320 / 14) * LCD_W / 320, 220 * LCD_H / 240);
+    assert(tab.action == ACT_TAB && tab.arg == order[i]);
+  }
+  assert(hpDashHit(LCD_W - 2, LCD_H - 4).arg == dash::MORE);
+  assert(!find(ACT_BINS, 0));
   assert(hpDashHit(60*LCD_W/320, 100*LCD_H/240).action == ACT_NONE);  // l'heure et la mascotte ne font rien
   d.bins = BINS_DUE; d.binsWhen = "Ce soir"; d.binsNames = "Tri + Ordures";
   hpDashDraw(d); save("accueil-poubelles");
@@ -361,9 +367,22 @@ static void testDash() {
   d.routine.columns.resize(1); d.page = 0; d.live = false; d.bins = BINS_NONE;
   hpDashDraw(d); save("routine-seul");
 
+  // À faire : même liste cochable que les courses.
+  d.tab = dash::TODO; d.page = 0;
+  hpDashDraw(d); save("a-faire-vide");
+  const std::string noTodo = hpDashSignature(d);
+  d.todo = {{"a", "Appeler la mairie", false}, {"b", "Réserver le dentiste", false}, {"c", "Changer l'ampoule du couloir", true}};
+  assert(hpDashSignature(d) != noTodo);
+  assert(hpDashDraw(d) == 0); save("a-faire");
+  assert(find(ACT_ITEM, 0) && find(ACT_ITEM, 2) && !find(ACT_ITEM, 3));
+  d.tab = dash::SHOPPING;
+  hpDashDraw(d);
+  assert(!find(ACT_ITEM, 12));  // chaque onglet montre sa liste
+  d.todo.clear();
+
   d.tab = dash::MORE;
   hpDashDraw(d); save("plus");
-  assert(find(ACT_PAIR, 0) && find(ACT_INFO, 0) && find(ACT_OFF, 0) && find(ACT_TAB, dash::WEATHER));
+  assert(find(ACT_PAIR, 0) && find(ACT_INFO, 0) && find(ACT_OFF, 0));
   d.satellite = true;
   hpDashDraw(d); save("plus-satellite");
   assert(!find(ACT_PAIR, 0) && find(ACT_OFF, 0));
