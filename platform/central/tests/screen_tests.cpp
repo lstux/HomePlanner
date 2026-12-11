@@ -303,6 +303,21 @@ static void testDash() {
   d.routine.columns[0].tone = 0;
   assert(hpDashSignature(d) != late);
   d.live = false; d.routine.columns.clear();
+  // Capteur d'ambiance : « Maison » sur l'accueil (écrans larges) et dans l'onglet Météo.
+  const std::string noEnv = hpDashSignature(d);
+  d.env.known = true; d.env.tenths = 213; d.env.humidity = 48; d.env.pressure = 1012;
+  assert(hpDashSignature(d) != noEnv);
+  hpDashDraw(d); save("accueil-maison");
+  d.env.tenths = -5; d.env.humidity = -1;  // sous zéro, sans humidité (BMP)
+  hpDashDraw(d); save("accueil-maison-bmp");
+  d.weather.known = false;
+  hpDashDraw(d); save("accueil-maison-sans-meteo");
+  d.weather.known = true;
+  d.tab = dash::WEATHER; d.env.tenths = 213; d.env.humidity = 48;
+  hpDashDraw(d); save("meteo-maison");
+  d.weather.known = false;
+  hpDashDraw(d); save("meteo-maison-sans-meteo");
+  d.weather.known = true; d.env = HpEnv(); d.tab = dash::HOME;
   HpDash empty;
   hpDashDraw(empty); save("accueil-sans-heure");
 

@@ -2,7 +2,7 @@
 import { syncOnce } from "./sync.js";
 import { pair, seenText } from "./pairing.js";
 import { canAct, roleText, deviceTitle, sortDevices, isStale, centralDetail } from "./rights.js";
-import { DELAYS, MAX_WINDOWS, defaultWindow, hasDashboard, screenKey, screenSettings, delayLabel, windowProblem } from "./screens.js";
+import { DELAYS, MAX_WINDOWS, defaultWindow, canFlip, hasDashboard, screenKey, screenSettings, delayLabel, windowProblem } from "./screens.js";
 import { latestFirmware, newerVersion, versionLabel, sendFirmware, startSelfUpdate, waitForVersion, autoUpdates } from "./ota.js";
 
 const $ = (id) => document.getElementById(id);
@@ -94,7 +94,7 @@ export function initCentral(app, onChange) {
 
   const text = (tag, content, className) => Object.assign(document.createElement(tag), { textContent: content, className: className || "" });
   // Réglages de l'écran d'une centrale tactile : enregistrés dès qu'on les change, envoyés à la fermeture des réglages.
-  function screenEditor(id) {
+  function screenEditor(id, board) {
     const box = text("details", "", "screen-settings");
     box.append(text("summary", "Écran : extinction"));
     const body = text("div", "");
@@ -123,7 +123,12 @@ export function initCentral(app, onChange) {
       });
       const add = Object.assign(text("button", "+ Ajouter une plage", "button secondary"), { type: "button", onclick: () => { settings.off.push(defaultWindow()); redraw(); } });
       add.hidden = settings.off.length >= MAX_WINDOWS;
-      body.replaceChildren(delayField,
+      const flip = Object.assign(document.createElement("input"), { type: "checkbox", checked: settings.flip === true });
+      flip.onchange = () => { if (flip.checked) settings.flip = true; else delete settings.flip; save(); };
+      const flipField = text("label", "", "field");
+      flipField.append(flip, text("span", " Écran retourné (rotation de 180°, appliquée à la prochaine synchro)"));
+      flipField.hidden = !canFlip(board);
+      body.replaceChildren(delayField, flipField,
         text("p", settings.off.length
           ? "Plages d'extinction : l'écran reste éteint, un toucher le rallume. Une routine, un appairage ou une panne passent devant."
           : "Aucune plage : l'écran ne s'éteint jamais tout seul.", "muted"),
@@ -194,7 +199,7 @@ export function initCentral(app, onChange) {
         label.append(text("strong", "🖥️ Centrale principale"), text("span", ` · ${centralDetail(answer.central)}`, "muted"));
         row.append(label);
         const button = updateButton(answer.central, server, "Centrale principale");
-        const screen = hasDashboard(answer.central.board) ? screenEditor(screenKey(null)) : null;
+        const screen = hasDashboard(answer.central.board) ? screenEditor(screenKey(null), answer.central.board) : null;
         if (!button && !screen) return row;
         const card = text("div", "", "device-card"), wrap = text("div", "", "device-buttons");
         card.append(row);
@@ -238,7 +243,7 @@ export function initCentral(app, onChange) {
         row.append(label);
         const card = text("div", "", "device-card");
         card.append(row, wrap);
-        if (d.peer && hasDashboard(d.board)) card.append(screenEditor(screenKey(d)));
+        if (d.peer && hasDashboard(d.board)) card.append(screenEditor(screenKey(d), d.board));
         return card;
       }));
     } catch (error) {

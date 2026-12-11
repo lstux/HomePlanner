@@ -23,6 +23,11 @@ static void testSettings() {
   assert(s.delay_ms == 10000 && s.off.empty() && !inOffWindow(s, 23 * 60));
   assert(screenSettings(json, "Centrale ffff").off.size() == 1);
   assert(screenSettings("pas du json", "primary").delay_ms == 30000);
+  // Écran retourné : seulement si « flip » vaut vrai (absent, faux ou autre chose : à l'endroit).
+  assert(!screenSettings("", "primary").flip && !s.flip && !screenSettings(json, "primary").flip);
+  const char* flipped = "{\"screens\":{\"primary\":{\"delay\":30,\"flip\":true},\"b\":{\"flip\":\"oui\"},\"c\":{\"flip\":false,\"off\":[]}}}";
+  assert(screenSettings(flipped, "primary").flip && screenSettings(flipped, "primary").off.size() == 1);
+  assert(!screenSettings(flipped, "b").flip && !screenSettings(flipped, "c").flip);
 }
 
 static void testAgenda() {

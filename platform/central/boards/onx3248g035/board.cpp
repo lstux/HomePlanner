@@ -37,6 +37,8 @@ void expanderWrite(uint8_t bit, bool high) {
   if (Wire.endTransmission() != 0) Serial.println("[BOARD] PCF8574 not answering");
 }
 
+uint8_t madctl = LCD_MADCTL;  // orientation courante (LCD_MADCTL, ou retournée par boardFlip)
+
 struct Command { uint8_t code, length, data[14]; uint16_t wait; };
 const Command kInit[] = {
     {0x11, 0, {}, 120}, {0x36, 1, {LCD_MADCTL}, 0}, {0x3A, 1, {0x05}, 0},
@@ -141,18 +143,24 @@ bool boardInit() {
   return true;
 }
 
+// Rotation de 180° : on inverse MX et MY ; le toucher lit la même variable. À faire avant de redessiner l'écran.
+void boardFlip(bool flipped) {
+  madctl = flipped ? (LCD_MADCTL ^ 0xC0) : LCD_MADCTL;
+  if (io) esp_lcd_panel_io_tx_param(io, 0x36, &madctl, 1);
+}
+
 bool touchRead(int& x, int& y, int& rawA, int& rawB) {
   uint8_t data[5];
   if (!touchRegisters(0x02, data, 5) || (data[0] & 0x0F) == 0) return false;
   rawA = ((data[1] & 0x0F) << 8) | data[2];
   rawB = ((data[3] & 0x0F) << 8) | data[4];
   // Le tactile donne les coordonnées de l'écran portrait de référence (MADCTL 0x48) : on retrouve la colonne et la ligne du
-  // contrôleur, puis la position dans l'écran réglé par LCD_MADCTL (mêmes bits MX 0x40, MY 0x80 et MV 0x20).
+  // contrôleur, puis la position dans l'écran réglé par madctl (mêmes bits MX 0x40, MY 0x80 et MV 0x20).
   int column = 319 - rawA, row = rawB;
-  if (LCD_MADCTL & 0x40) column = 319 - column;
-  if (LCD_MADCTL & 0x80) row = 479 - row;
-  const int px = (LCD_MADCTL & 0x20) ? row : column;
-  const int py = (LCD_MADCTL & 0x20) ? column : row;
+  if (madctl & 0x40) column = 319 - column;
+  if (madctl & 0x80) row = 479 - row;
+  const int px = (madctl & 0x20) ? row : column;
+  const int py = (madctl & 0x20) ? column : row;
   x = px - VIEW_X;
   y = py - VIEW_Y;
   return x >= 0 && x < LCD_W && y >= 0 && y < LCD_H;  // un toucher sur la bordure noire est ignoré

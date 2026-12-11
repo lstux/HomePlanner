@@ -121,6 +121,21 @@ void forecastHalf(int x, const char* label, hpui::Sky sky, int tmin, int tmax) {
   textLeft(x + X(35), Y(10) + F_TINY.height, X(61), text, F_SMALL, P->text, P->card);
 }
 
+// « 21,3° » (virgule française, signe devant le chiffre), puis « 48 % » et « 1012 hPa » s'ils sont connus.
+void envText(const HpEnv& env, bool pressure, char* out, size_t size) {
+  const int t = env.tenths < 0 ? -env.tenths : env.tenths;
+  int n = snprintf(out, size, "%s%d,%d°", env.tenths < 0 ? "-" : "", t / 10, t % 10);
+  if (env.humidity >= 0 && n > 0 && static_cast<size_t>(n) < size) n += snprintf(out + n, size - n, "  %d %%", env.humidity);
+  if (pressure && env.pressure >= 0 && n > 0 && static_cast<size_t>(n) < size) snprintf(out + n, size - n, "  %d hPa", env.pressure);
+}
+
+void indoorHalf(int x, const HpEnv& env) {
+  textLeft(x + X(8), Y(10), X(90), "Maison", F_TINY, P->muted, P->card);
+  char text[40];
+  envText(env, false, text, sizeof(text));
+  textLeft(x + X(8), Y(10) + F_TINY.height, X(137), text, F_SMALL, P->text, P->card);
+}
+
 // Pose de la mascotte de l'accueil : celle de l'étape à faire du premier enfant tant que sa routine est en cours et
 // qu'il n'est pas en retard (comme la WebApp : seulement quand tout va bien), sinon celle qui dort la nuit.
 hpui::Pose homePose(const HpDash& d, bool night) {
@@ -176,9 +191,15 @@ void home(const HpDash& d) {
   // Météo d'aujourd'hui et de demain.
   const int right = X(120), cardW = X(196);
   card(right, Y(4), cardW, Y(44), P->card);
+  // Sur les grands écrans, la maison prend la place de « Demain » (qui reste dans l'onglet Météo).
+  const bool indoor = WIDE && d.env.known;
   if (d.weather.known) {
     forecastHalf(right, "Auj.", d.weather.sky, d.weather.tmin, d.weather.tmax);
-    if (d.weather.next) forecastHalf(X(218), "Demain", d.weather.next_sky, d.weather.next_tmin, d.weather.next_tmax);
+    if (indoor) indoorHalf(X(218), d.env);
+    else if (d.weather.next) forecastHalf(X(218), "Demain", d.weather.next_sky, d.weather.next_tmin, d.weather.next_tmax);
+    zone(right, Y(4), cardW, Y(44), ACT_TAB, dash::WEATHER);
+  } else if (indoor) {
+    indoorHalf(right, d.env);
     zone(right, Y(4), cardW, Y(44), ACT_TAB, dash::WEATHER);
   } else {
     textMid(X(124), Y(18), X(188), "Météo indisponible", F_TINY, P->muted, P->card);
@@ -390,9 +411,17 @@ void more(const HpDash& d) {
 }
 
 void weather(const HpDash& d) {
+  // La maison, mesurée par la centrale, sous la météo (ou seule si la météo manque).
+  char indoor[48] = "";
+  if (d.env.known) {
+    char reading[40];
+    envText(d.env, true, reading, sizeof(reading));
+    snprintf(indoor, sizeof(indoor), "Maison  %s", reading);
+  }
   if (!d.weather.known) {
     textMid(0, Y(80), LCD_W, "Météo indisponible", F_MEDIUM, P->muted, P->bg);
     textMid(0, Y(112), LCD_W, "Choisis la ville dans l'application", F_SMALL, P->muted, P->bg);
+    if (indoor[0]) textMid(0, Y(160), LCD_W, indoor, F_MEDIUM, P->text, P->bg);
     return;
   }
   const int halves = d.weather.next ? 2 : 1;
@@ -402,8 +431,9 @@ void weather(const HpDash& d) {
     drawImage(x + (w - 120) / 2, Y(40), skyIcon(i ? d.weather.next_sky : d.weather.sky), HpDisc{0, 0, 0, P->bg, P->bg});
     char text[20];
     snprintf(text, sizeof(text), "%d° / %d°", i ? d.weather.next_tmin : d.weather.tmin, i ? d.weather.next_tmax : d.weather.tmax);
-    textMid(x, Y(164), w, text, F_MEDIUM, P->text, P->bg);
+    textMid(x, Y(164 - (indoor[0] ? 18 : 0)), w, text, F_MEDIUM, P->text, P->bg);
   }
+  if (indoor[0]) textMid(0, Y(173), LCD_W, indoor, F_SMALL, P->muted, P->bg);
 }
 
 }  // namespace
@@ -437,11 +467,16 @@ std::string hpDashSignature(const HpDash& d) {
     if (!f.known) return;
     for (int v : {static_cast<int>(f.sky), f.tmin, f.tmax, static_cast<int>(f.next), static_cast<int>(f.next_sky), f.next_tmin, f.next_tmax}) number(v);
   };
+  const auto env = [&] {
+    number(d.env.known);
+    if (d.env.known) for (int v : {d.env.tenths, d.env.humidity, d.env.pressure}) number(v);
+  };
   switch (d.tab) {
     case dash::HOME:
       number(d.minute);
       number(d.day);
       number(homePose(d, isNight(d)));
+      env();
       forecast();
       agendaDays();
       items();
@@ -466,7 +501,7 @@ std::string hpDashSignature(const HpDash& d) {
       break;
     case dash::SHOPPING: items(); break;
     case dash::MORE: number(d.satellite); break;
-    case dash::WEATHER: forecast(); break;
+    case dash::WEATHER: forecast(); env(); break;
   }
   return s;
 }

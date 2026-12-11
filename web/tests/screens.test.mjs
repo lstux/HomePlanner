@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { screenSettings, withScreen, screenKey, hasDashboard, delayLabel, windowProblem } from "../screens.js";
+import { screenSettings, withScreen, screenKey, hasDashboard, canFlip, delayLabel, windowProblem } from "../screens.js";
 
 test("sans réglage : 30 s et extinction de 21 h à 6 h 30", () => {
   assert.deepEqual(screenSettings({}, "primary"), { delay: 30, off: [{ from: "21:00", to: "06:30" }] });
@@ -23,4 +23,12 @@ test("clés, cartes et libellés", () => {
   assert.deepEqual([10, 30, 60, 120].map(delayLabel), ["10 s", "30 s", "1 min", "2 min"]);
   assert.equal(windowProblem({ from: "21:00", to: "06:30" }), "");
   assert.ok(windowProblem({ from: "", to: "06:30" }) && windowProblem({ from: "08:00", to: "08:00" }));
+});
+
+test("écran retourné : seulement s'il est demandé, et seulement pour les cartes qui savent le faire", () => {
+  assert.equal("flip" in screenSettings({}, "primary"), false);
+  const config = withScreen({ version: 1 }, "primary", { delay: 30, off: [], flip: true });
+  assert.equal(screenSettings(config, "primary").flip, true);
+  assert.equal(screenSettings(withScreen(config, "primary", { delay: 30, off: [], flip: "oui" }), "primary").flip, undefined);
+  assert.ok(canFlip("onx3248g035") && !canFlip("lilygo-t-hmi") && !canFlip("waveshare-c6"));
 });
