@@ -86,7 +86,6 @@ ScreenSettings screenSettings(const std::string& familyJson, const std::string& 
   if (mine.isNull()) return s;
   const int delay = mine["delay"] | 30;
   s.delay_ms = static_cast<uint32_t>(std::min(600, std::max(10, delay))) * 1000;
-  // TEST s.flip = mine["flip"] | false;
   if (!mine["off"].is<JsonArrayConst>()) return s;
   s.off.clear();
   for (JsonObjectConst w : mine["off"].as<JsonArrayConst>()) {

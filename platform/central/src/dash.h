@@ -17,7 +17,6 @@ struct Window {
 struct ScreenSettings {
   uint32_t delay_ms = 30000;  // sans toucher : retour à l'écran attendu, ou extinction pendant une plage
   std::vector<Window> off;    // plages d'extinction
-  bool flip = false;          // écran retourné de 180° (cartes qui savent le faire : HP_CAN_FLIP)
 };
 // key : « primary » pour la principale, le nom de la centrale pour un satellite.
 // Sans réglage : 30 s et extinction de 21 h à 6 h 30 ; une liste « off » vide veut dire jamais.
