@@ -285,7 +285,7 @@ static void testDash() {
   assert(hpDashHit(60*LCD_W/320, 100*LCD_H/240).action == ACT_NONE);  // l'heure et la mascotte ne font rien
   d.bins = BINS_DUE; d.binsWhen = "Ce soir"; d.binsNames = "Tri + Ordures";
   hpDashDraw(d); save("accueil-poubelles");
-  assert(hpDashHit(220*LCD_W/320, 170*LCD_H/240).action == ACT_BINS);
+  assert(find(ACT_BINS, 0));
   d.bins = BINS_DONE; hpDashDraw(d); save("accueil-sorties");
   // Routine en cours : la mascotte de l'accueil prend la pose de l'étape à faire du premier enfant (sauf s'il est en retard).
   d.bins = BINS_NONE;
@@ -392,6 +392,30 @@ static void testDash() {
   d.weather.next_tmax = 13;
   assert(hpDashSignature(d) != before);
 
+  // Fond qui suit l'heure et le ciel : la signature change quand il change (toutes les 10 minutes), et selon le ciel.
+  {
+    HpDash w = d;
+    w.tab = dash::HOME; w.minute = 12 * 60 + 30; w.weather.known = true; w.weather.sky = hpui::SUN;
+    const std::string sun = hpDashSignature(w);
+    w.weather.sky = hpui::RAIN;
+    assert(hpDashSignature(w) != sun);
+    hpDashDraw(w); save("accueil-pluie-midi");
+    w.weather.sky = hpui::STORM; w.minute = 22 * 60 + 10;
+    hpDashDraw(w); save("accueil-orage-nuit");
+    w.weather.sky = hpui::SNOW; w.minute = 8 * 60;
+    hpDashDraw(w); save("accueil-neige-matin");
+    w.weather.sky = hpui::SUN; w.minute = 19 * 60 + 15;
+    hpDashDraw(w); save("accueil-soleil-couchant");
+    w.tab = dash::AGENDA;  // l'accueil change chaque minute (l'heure) ; ailleurs seul le fond compte
+    w.minute = 7 * 60 + 5;
+    const std::string early = hpDashSignature(w);
+    w.minute = 7 * 60 + 9;
+    assert(hpDashSignature(w) == early);  // même tranche de dix minutes
+    w.minute = 7 * 60 + 10;
+    assert(hpDashSignature(w) != early);
+    w.minute = 19 * 60 + 15; w.weather.sky = hpui::SUN;
+    hpDashDraw(w); save("agenda-fond-couchant");
+  }
   // Météo détaillée : maintenant et heures (page 1), jours et détails (page 2).
   {
     hpui::Outlook& o = d.outlook;

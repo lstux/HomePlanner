@@ -180,6 +180,18 @@ def main_tabs():
     print(f"pictogrammes ajoutés : {added} octets")
 
 
+def main_wide():
+    """Icônes du ciel en 64 px pour l'ONX3248G035 (480x320) ; fichier à part, donc absent des autres cartes."""
+    chunks, total = [], 0
+    for kind in SKIES:
+        text, size = encode(f"sky64-{kind}", weather_icon(kind).resize((64, 64), Image.LANCZOS), 32)
+        chunks.append(text)
+        total += size
+    target = HERE.parent / "src" / "images_wide.h"
+    target.write_text("// Généré par « python3 tools/gen_images.py wide » : ne pas modifier à la main.\n#pragma once\n#include \"draw.h\"\n\n" + "\n".join(chunks))
+    print(f"{len(chunks)} icônes, {total} octets")
+
+
 def main():
     chunks, total = [], 0
     for name in NAMES:
@@ -206,4 +218,4 @@ def main():
 
 if __name__ == "__main__":
     import sys
-    main_poses() if sys.argv[1:] == ["poses"] else main_tabs() if sys.argv[1:] == ["tabs"] else main()
+    main_poses() if sys.argv[1:] == ["poses"] else main_tabs() if sys.argv[1:] == ["tabs"] else main_wide() if sys.argv[1:] == ["wide"] else main()
