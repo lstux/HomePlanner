@@ -1,5 +1,6 @@
 // Écrans de la centrale. Portable : dessine avec draw.h.
 #pragma once
+#include "env.h"
 #include "life.h"
 #include "screen_state.h"
 
@@ -14,6 +15,7 @@ struct HpStatus {
   const char* key = "";
   const char* version = "";  // firmware qui tourne
   const char* update = "";   // version plus récente publiée sur le site (vide : à jour ou inconnue)
+  const char* sensor = "";   // capteur d'ambiance trouvé (« BME680 »...), vide sinon
 };
 
 void hpScreenMessage(const char* title, const char* detail = "");
@@ -29,5 +31,7 @@ struct HpHome {
 void hpScreenIdle(const HpHome& home);
 void hpScreenRoutine(int minute, const hpui::RoutineView& view);
 void hpScreenWeather(int minute, const hpui::Forecast& forecast);
+// Mesures du capteur BMP/BME (écrans sans toucher).
+void hpScreenSensor(int minute, const hpenv::Reading& reading);
 // Bouton touché sur l'écran des infos (écrans tactiles) ; mode : ce qui est affiché, ap : point d'accès.
 hpui::Tap hpTapZone(hpui::Mode mode, bool ap, int x, int y);

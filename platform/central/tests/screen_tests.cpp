@@ -106,6 +106,20 @@ static void testState() {
   v.release(HOLD_MS, 6000002);  // éteint à la main : une donnée ne rallume pas
   v.activity(6000003);
   assert(v.mode(false, 6000003, true) == OFF);
+  // boutons haut, bas et retour
+  ScreenState k;
+  assert(!k.key(1000));                      // écran allumé : l'appui sert
+  k.release(200, 2000);
+  assert(k.mode(false, 2000) == INFO);
+  k.back(3000);                              // retour ferme les infos
+  assert(k.mode(false, 3000) == IDLE);
+  k.askPairing(4, 4000);
+  k.back(5000);
+  assert(k.mode(false, 5000) == IDLE);
+  k.release(HOLD_MS, 6000);                  // éteint à la main
+  assert(k.key(7000) && k.mode(false, 7000) == IDLE);
+  assert(k.mode(false, 7000 + SLEEP_MS) == OFF);
+  assert(k.key(8000 + SLEEP_MS) && k.mode(false, 8000 + SLEEP_MS) == IDLE);  // en veille : ne fait que rallumer
   // plages d'extinction (écrans tactiles)
   ScreenState w;
   w.schedule(false, 30000);
@@ -191,6 +205,10 @@ static void testLife() {
   assert(idlePage(0, 0, true, index) == PAGE_CLOCK && idlePage(CLOCK_MS, 0, true, index) == PAGE_WEATHER);
   assert(idlePage(CLOCK_MS, 0, false, index) == PAGE_CLOCK && idlePage(CLOCK_MS + WEATHER_MS, 0, true, index) == PAGE_CLOCK);
   assert(idlePage(MEMBER_MS, 2, true, index) == PAGE_ROUTINE && index == 1);
+  // Capteur : après la météo, ou directement après l'heure sans météo.
+  assert(idlePage(CLOCK_MS, 0, true, true, index) == PAGE_WEATHER && idlePage(CLOCK_MS + WEATHER_MS, 0, true, true, index) == PAGE_SENSOR);
+  assert(idlePage(CLOCK_MS + WEATHER_MS + SENSOR_MS, 0, true, true, index) == PAGE_CLOCK);
+  assert(idlePage(CLOCK_MS, 0, false, true, index) == PAGE_SENSOR && idlePage(CLOCK_MS + SENSOR_MS, 0, false, true, index) == PAGE_CLOCK);
 
 #if !(HP_HAS_TOUCH && LCD_W > LCD_H)
   RoutineView v;

@@ -22,6 +22,13 @@
       "note": "Ensuite, les mises à jour se font sans câble : ⚙️ → Appareils dans l'app (admin). Plusieurs centrales dans la maison : la première est la principale."
     },
     {
+      "id": "c3oled", "name": "Centrale · ESP32-C3 super mini + OLED", "manifest": "./c3oled/manifest.json",
+      "needs": "une ESP32-C3 super mini câblée à un écran OLED SH1106 128×64 (I2C), 4 boutons et un module microSD (FAT32, carte insérée), et un câble USB-C de données.",
+      "steps": ["Branche la carte et ferme tout moniteur série.", "Clique sur le bouton, puis choisis le port USB.", "Mise à jour : laisse « Erase device » décochée pour garder Wi-Fi et code d'appairage."],
+      "tip": "Aucun port visible ? Débranche, maintiens le bouton BOOT de la carte, rebranche, puis relâche.",
+      "note": "Boutons : OK fait comme BOOT sur les autres centrales (infos, appairage, 2 s éteint l'écran, 5 s efface le Wi-Fi) ; haut et bas changent de page, retour revient au défilement automatique. Ensuite, les mises à jour se font sans câble : ⚙️ → Appareils dans l'app (admin)."
+    },
+    {
       "id": "watch-v1", "name": "Montre · T-Watch 2020 V1", "manifest": "./watch/t-watch2020-v1/manifest.json", "watch": true
     },
     {

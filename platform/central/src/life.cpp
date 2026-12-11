@@ -138,13 +138,15 @@ bool parseForecast(const char* json, Forecast& out) {
   return true;
 }
 
-Page idlePage(uint32_t now_ms, size_t routines, bool weather, size_t& index) {
+Page idlePage(uint32_t now_ms, size_t routines, bool weather, bool sensor, size_t& index) {
   index = 0;
   if (routines) {
     index = (now_ms / MEMBER_MS) % routines;
     return PAGE_ROUTINE;
   }
-  return weather && now_ms % (CLOCK_MS + WEATHER_MS) >= CLOCK_MS ? PAGE_WEATHER : PAGE_CLOCK;
+  const uint32_t at = now_ms % (CLOCK_MS + (weather ? WEATHER_MS : 0) + (sensor ? SENSOR_MS : 0));
+  if (at < CLOCK_MS) return PAGE_CLOCK;
+  return weather && at < CLOCK_MS + WEATHER_MS ? PAGE_WEATHER : PAGE_SENSOR;
 }
 
 }  // namespace hpui

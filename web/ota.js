@@ -1,7 +1,7 @@
 // Mise à jour des centrales depuis l'app : le firmware vient du site (page de flash), l'envoi se fait en Wi-Fi.
 
 // Dossier du firmware sur le site, selon la carte annoncée par la centrale.
-const BOARD_DIRS = { "waveshare-c6": "c6", "lilygo-t-hmi": "thmi", "onx3248g035": "onx3248" };
+const BOARD_DIRS = { "waveshare-c6": "c6", "lilygo-t-hmi": "thmi", "onx3248g035": "onx3248", "c3-oled": "c3oled" };
 export const boardDir = (board) => BOARD_DIRS[board] || "";
 
 // « 0.13.0-prototype » → [0, 13, 0] ; null si le texte n'est pas une version.

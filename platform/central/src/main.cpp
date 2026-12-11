@@ -180,6 +180,45 @@ hpui::Mode screenMode(){
   screen.schedule(dash::inOffWindow(screenCfg,minute),screenCfg.delay_ms);
 #endif
   return screen.mode(apMode||(!hpIsSatellite()&&(!sdOk||!journalOk)),millis(),!views.empty());}
+#if HP_HAS_KEYS
+// Boutons haut et bas : page précédente ou suivante (heure, météo, capteur, puis chaque routine en cours) ; retour, ou 30 s
+// sans appui, rend le défilement automatique. OK garde le rôle du bouton BOOT (infos, appairage, extinction, Wi-Fi).
+constexpr uint32_t kKeyPageMs=30000;
+int keyStep=0,keyMove=0;bool keyManual=false;uint32_t keyAt=0;
+void keyPick(bool weather,bool sensor,hpui::Page& page,size_t& index){
+  std::vector<std::pair<hpui::Page,size_t>> slots{{hpui::PAGE_CLOCK,0}};
+  if(weather)slots.push_back({hpui::PAGE_WEATHER,0});
+  if(sensor)slots.push_back({hpui::PAGE_SENSOR,0});
+  for(size_t i=0;i<views.size();i++)slots.push_back({hpui::PAGE_ROUTINE,i});
+  const int n=static_cast<int>(slots.size());
+  if(keyManual&&millis()-keyAt>=kKeyPageMs)keyManual=false;
+  if(keyMove){
+    // Premier appui : on part de la page affichée par le défilement automatique.
+    if(!keyManual)for(int i=0;i<n;i++)if(slots[i].first==page&&slots[i].second==index)keyStep=i;
+    keyStep+=keyMove;keyMove=0;keyManual=true;keyAt=millis();
+  }
+  if(!keyManual)return;
+  keyStep=((keyStep%n)+n)%n;
+  page=slots[keyStep].first;index=slots[keyStep].second;
+}
+#endif
+void drawScreen();
+#if HP_HAS_KEYS
+// Un appui compte quand le bouton descend (anti-rebond de 30 ms).
+void handleKeys(){
+  static const uint8_t pins[3]={HP_PIN_KEY_UP,HP_PIN_KEY_DOWN,HP_PIN_KEY_BACK};
+  static bool was[3]={false,false,false};static uint32_t at[3]={0,0,0};
+  for(int i=0;i<3;i++){
+    const bool down=digitalRead(pins[i])==LOW;
+    if(down==was[i]||millis()-at[i]<30)continue;
+    was[i]=down;at[i]=millis();
+    if(!down||hpPeerState()==PEER_WAITING)continue;
+    if(i==2){screen.back(millis());keyManual=false;}
+    else if(!screen.key(millis())&&screenMode()==hpui::IDLE)keyMove=i==0?-1:1;
+    drawScreen();
+  }
+}
+#endif
 // Redessine seulement quand le contenu change.
 void drawScreen(){
 #ifdef HP_CAN_FLIP
@@ -215,13 +254,24 @@ void drawScreen(){
   size_t index=0;hpui::Page page=hpui::PAGE_CLOCK;
   if(mode==hpui::IDLE&&timeKnown){
     char today[12];strftime(today,sizeof(today),"%Y-%m-%d",&t);
-    const hpui::Forecast& sky=hpWeather();
-    page=hpui::idlePage(millis(),views.size(),sky.known&&sky.date==today,index);
+    const hpui::Forecast& sky=hpWeather();const bool weatherOk=sky.known&&sky.date==today;
+#if HP_HAS_ENV
+    const bool sensorOk=envReading.ok;
+#else
+    const bool sensorOk=false;
+#endif
+    page=hpui::idlePage(millis(),views.size(),weatherOk,sensorOk,index);
+#if HP_HAS_KEYS
+    keyPick(weatherOk,sensorOk,page,index);
+#endif
   }
   if(mode==hpui::IDLE){
     next+=String("/")+minute+"/"+static_cast<int>(page);
     if(page==hpui::PAGE_ROUTINE){const hpui::RoutineView& v=views[index];next+=String("/")+v.name.c_str()+"/"+static_cast<int>(v.mood)+"/"+hpui::gaugeShort(v.slack).c_str()+(v.done?"d":"")+(v.passed?"p":"")+v.target.c_str()+v.target_minute;}
     if(page==hpui::PAGE_WEATHER){const hpui::Forecast& f=hpWeather();next+=String("/")+static_cast<int>(f.sky)+"/"+f.tmin+"/"+f.tmax;}
+#if HP_HAS_ENV
+    if(page==hpui::PAGE_SENSOR)next+=String("/")+lroundf(envReading.temperature*10)+"/"+lroundf(envReading.humidity)+"/"+lroundf(envReading.pressure);
+#endif
   }
 #endif
   else if(mode==hpui::PAIRING)next+=hpKey();
@@ -243,13 +293,20 @@ void drawScreen(){
 #else
   if(mode==hpui::IDLE&&page==hpui::PAGE_ROUTINE)hpScreenRoutine(minute,views[index]);
   else if(mode==hpui::IDLE&&page==hpui::PAGE_WEATHER)hpScreenWeather(minute,hpWeather());
+#if HP_HAS_ENV
+  else if(mode==hpui::IDLE&&page==hpui::PAGE_SENSOR)hpScreenSensor(minute,envReading);
+#endif
   else if(mode==hpui::IDLE){
     HpHome home;home.minute=minute;home.day=t.tm_mday;home.month=t.tm_mon+1;
     hpScreenIdle(home);
   }
 #endif
   else if(mode==hpui::PAIRING)hpScreenPairing(hpKey().c_str());
-  else{HpStatus s;s.sd=sdOk;s.journal=journalOk;s.ap=apMode;s.apPass=!apMode?"":hpApOpen()?"":hpConfig.apCustom?nullptr:hpConfig.apPassword.c_str();s.ip=ip.c_str();s.wifi=ssid.c_str();s.host=hpHost.c_str();s.key=hpKey().c_str();s.satellite=hpIsSatellite();s.primary=hpPrimaryAddress().c_str();s.primaryOk=hpMirror().reachable;auto shortV=[](const String& v){const int d=v.indexOf('-');return d>0?v.substring(0,d):v;};const String ver=shortV(HP_FIRMWARE),upd=hpUpdate().newer?shortV(hpUpdate().latest):String();s.version=ver.c_str();s.update=upd.c_str();hpScreenInfo(s);}
+  else{HpStatus s;s.sd=sdOk;s.journal=journalOk;s.ap=apMode;s.apPass=!apMode?"":hpApOpen()?"":hpConfig.apCustom?nullptr:hpConfig.apPassword.c_str();s.ip=ip.c_str();s.wifi=ssid.c_str();s.host=hpHost.c_str();s.key=hpKey().c_str();s.satellite=hpIsSatellite();s.primary=hpPrimaryAddress().c_str();s.primaryOk=hpMirror().reachable;auto shortV=[](const String& v){const int d=v.indexOf('-');return d>0?v.substring(0,d):v;};const String ver=shortV(HP_FIRMWARE),upd=hpUpdate().newer?shortV(hpUpdate().latest):String();s.version=ver.c_str();s.update=upd.c_str();
+#if HP_HAS_ENV
+    if(envFound)s.sensor=hpenv::chipName(envSensor.chip());
+#endif
+    hpScreenInfo(s);}
   const int light=hpTheme().backlight;static int lit=-1;
   if(wasOff||light!=lit)lcdBacklight(light);
   lit=light;
@@ -341,7 +398,11 @@ void loop(){
 #if HP_HAS_ENV
   pollEnv();
 #endif
-  if(apMode)dns.processNextRequest();if(httpStarted)server.handleClient();maintainJournal();handleButton();hpPeerTick(!apMode&&WiFi.status()==WL_CONNECTED);if(hpPeerGaveUp()){hpHost=hpConfig.hostname;startMdns();shown="";}
+  if(apMode)dns.processNextRequest();if(httpStarted)server.handleClient();maintainJournal();handleButton();
+#if HP_HAS_KEYS
+  handleKeys();
+#endif
+  hpPeerTick(!apMode&&WiFi.status()==WL_CONNECTED);if(hpPeerGaveUp()){hpHost=hpConfig.hostname;startMdns();shown="";}
 #if HP_HAS_TOUCH
 handleTouch();
 #endif

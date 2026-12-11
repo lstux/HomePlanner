@@ -35,6 +35,17 @@ class ScreenState {
     info_ = !info_;
     since_ = now;
   }
+  // Boutons haut, bas et retour (cartes à boutons) : rend vrai si l'appui n'a fait que rallumer l'écran.
+  bool key(uint32_t now) {
+    if (activity(now)) return true;
+    if (off_) { off_ = false; return true; }
+    return false;
+  }
+  // Retour : referme les infos ou le code, sinon rallume.
+  void back(uint32_t now) {
+    if (key(now)) return;
+    info_ = pairing_ = false;
+  }
   // Écrans tactiles : extinction par plages horaires au lieu de la veille après 15 minutes. off : on est dans une
   // plage ; delay : durée sans toucher avant de (r)éteindre. Hors plage, l'écran reste allumé.
   void schedule(bool off, uint32_t delay) {

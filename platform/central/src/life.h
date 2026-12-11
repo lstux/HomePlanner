@@ -11,7 +11,7 @@
 namespace hpui {
 
 constexpr int BEFORE_MIN = 60, AFTER_MIN = 15;
-constexpr uint32_t MEMBER_MS = 10000, CLOCK_MS = 20000, WEATHER_MS = 5000;
+constexpr uint32_t MEMBER_MS = 10000, CLOCK_MS = 20000, WEATHER_MS = 5000, SENSOR_MS = 5000;
 // Heure française, règle POSIX : été du dernier dimanche de mars au dernier dimanche
 // d'octobre (la « semaine 5 » veut dire la dernière).
 constexpr const char* TZ_FRANCE = "CET-1CEST,M3.5.0,M10.5.0/3";
@@ -64,8 +64,11 @@ bool weatherPlace(const char* config_json, double& lat, double& lon);
 std::string forecastUrl(double lat, double lon);
 bool parseForecast(const char* json, Forecast& out);
 
-enum Page { PAGE_CLOCK, PAGE_WEATHER, PAGE_ROUTINE };
-// Routines en cours : les prénoms se relaient. Sinon l'heure, et la météo plus brièvement.
-Page idlePage(uint32_t now_ms, size_t routines, bool weather, size_t& index);
+enum Page { PAGE_CLOCK, PAGE_WEATHER, PAGE_ROUTINE, PAGE_SENSOR };
+// Routines en cours : les prénoms se relaient. Sinon l'heure, puis plus brièvement la météo et les mesures du capteur.
+Page idlePage(uint32_t now_ms, size_t routines, bool weather, bool sensor, size_t& index);
+inline Page idlePage(uint32_t now_ms, size_t routines, bool weather, size_t& index) {
+  return idlePage(now_ms, routines, weather, false, index);
+}
 
 }  // namespace hpui

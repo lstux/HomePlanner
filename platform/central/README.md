@@ -7,6 +7,7 @@ One common core (`src/`) and one folder per board (`boards/<board>/`):
 | `waveshare-c6` — Waveshare ESP32-C6-LCD-1.47 | 172×320 portrait, SPI | BOOT button | `flash/` (menu « Appareil ») |
 | `lilygo-t-hmi` — LilyGo T-HMI (ESP32-S3) | 320×240 landscape, 8-bit parallel | touch + BOOT button | `flash/` (menu « Appareil ») |
 | `onx3248g035` — Open Nextion ONX3248G035 (ESP32-S3) | 480×320 landscape, SPI (full-screen layout) | touch + BOOT button | `flash/` (menu « Appareil ») |
+| `c3-oled` — ESP32-C3 super mini | 128×64 monochrome OLED SH1106, I2C | 4 buttons (OK, back, up, down) | `flash/` (menu « Appareil ») |
 
 Status: the C6 and the T-HMI run; the T-HMI dashboard (0.16.0) and the ONX3248G035 (0.19.0) have only been checked with the screen tests on a PC and a build.
 
@@ -19,6 +20,18 @@ Build: `pio run -d platform/central -e <env>`. Screen tests on a PC: `tests/run_
 3. `boards/<name>/partitions.csv` and an `[env:…]` in `platformio.ini`; add it to `.github/workflows/central.yml` and `tools/build_site.sh`.
 
 The core picks the layout from the screen shape (`screen.cpp` portrait; `screen_wide.cpp` landscape information and pairing screens, `screen_dash.cpp` landscape touch dashboard). Both assume at least 172×320 or 320×240; another size needs a layout check with the screen tests.
+
+## ESP32-C3 super mini + OLED
+
+A small central: ESP32-C3 super mini (4 MB flash, no PSRAM), SH1106 128×64 OLED on I2C (0x3C), four buttons to ground (internal pull-ups), a microSD module on SPI and, optionally, a Bosch BMP180, BMP280, BME280 or BME680 on the same I2C bus (0x76 or 0x77). Status: never tried on the hardware, built by CI only.
+
+Pins (Arduino C3 defaults, in `boards/c3_oled/board_config.h`): I2C SDA 8, SCL 9 (the on-board LED shares GPIO 8 and may flicker); SD SCK 4, MISO 5, MOSI 6, CS 7; buttons OK 10, back 3, up 0, down 1. GPIO 2, 8 and 9 are strapping pins and are not used for buttons.
+
+There is no colour screen, so the build leaves out `screen.cpp`, `screen_wide.cpp`, `screen_dash.cpp`, `dash.cpp`, `draw.cpp` and `fonts.cpp` (`build_src_filter`); `src/screen_oled.cpp` draws the same screens with U8g2: the mascot (64×64, 1 bit, `images_oled.h` from `python3 tools/gen_oled.py`, Kids theme) on the left, text on the right. Resting: clock and date, the fox and the rabbit taking turns each minute and asleep at night; then today's weather and the sensor readings for 5 s each. Routines: the step's pose (or the mood), the child's name, the schedule gauge, the final step and its time. Brightness is the contrast (dimmer at night).
+
+Buttons: **OK** does what BOOT does on the other centrals (short press: information page or pairing approval; 2 s: screen off or on; 5 s: clear Wi-Fi; on a satellite 10 s: promote). **Up/down** step through the pages (clock, weather, sensor, each running routine); **back** closes the information or code page and returns to the automatic rotation, which also comes back after 30 s without a press. Any button wakes a sleeping screen.
+
+The sensor uses the common driver (`src/env.h`, `HP_HAS_ENV 1`, the board's `env_bus.cpp` on the screen's I2C bus): searched at boot and while missing, read once a minute, shown as a page on the screen (temperature, humidity on BME chips, pressure) and its chip on the information page.
 
 ## Open Nextion ONX3248G035
 
