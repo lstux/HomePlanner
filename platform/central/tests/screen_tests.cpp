@@ -338,9 +338,21 @@ static void testDash() {
 
   d.tab = dash::SHOPPING;
   assert(hpDashDraw(d) == 0); save("courses");
-  assert(find(ACT_ITEM, 0) && find(ACT_ITEM, 5) && !find(ACT_ITEM, 6) && find(ACT_PAGE, 1));
-  d.page = 1;
-  assert(hpDashDraw(d) == 1 && find(ACT_ITEM, 9)); save("courses-2");
+  const bool wide = LCD_W >= 400;  // 480x320 : deux colonnes, cinq rangées (quatre avec les pages)
+  if (wide) {
+    // Dix articles tiennent sur une page (10) : on en ajoute pour passer en pages de huit.
+    assert(hpDashDraw(d) == 0 && find(ACT_ITEM, 9) && !find(ACT_PAGE, 1));
+    for (int i = 10; i < 20; ++i) d.shopping.push_back({std::to_string(i), "Article " + std::to_string(i), false});
+    hpDashDraw(d); save("courses-pages");
+    assert(find(ACT_ITEM, 0) && find(ACT_ITEM, 7) && !find(ACT_ITEM, 8) && find(ACT_PAGE, 1));
+    d.page = 1;
+    assert(hpDashDraw(d) == 1 && find(ACT_ITEM, 15)); save("courses-2");
+    d.shopping.resize(10);
+  } else {
+    assert(find(ACT_ITEM, 0) && find(ACT_ITEM, 5) && !find(ACT_ITEM, 6) && find(ACT_PAGE, 1));
+    d.page = 1;
+    assert(hpDashDraw(d) == 1 && find(ACT_ITEM, 9)); save("courses-2");
+  }
   d.page = 0;
   d.shopping.resize(5);
   hpDashDraw(d); save("courses-peu");
@@ -358,7 +370,7 @@ static void testDash() {
   d.routine.columns[1].gauge = "C'est l'heure"; d.routine.columns[1].percent = -100; d.routine.columns[1].tone = 2;
   d.live = true;
   assert(hpDashDraw(d) == 0); save("routine");
-  assert(find(ACT_STEP, 0, 0) && find(ACT_STEP, 0, 2) && !find(ACT_STEP, 0, 3) && find(ACT_STEP, 1, 1) && find(ACT_PAGE, 1));
+  assert(find(ACT_STEP, 0, 0) && find(ACT_STEP, 0, 2) && (wide ? find(ACT_STEP, 0, 3) : !find(ACT_STEP, 0, 3)) && find(ACT_STEP, 1, 1) && find(ACT_PAGE, 1));
   d.bins = BINS_DUE;
   hpDashDraw(d); save("routine-poubelles");
   assert(hpDashHit(290*LCD_W/320, 10*LCD_H/240).action == ACT_BINS);
