@@ -410,7 +410,7 @@ void more(const HpDash& d) {
   }
 }
 
-void weather(const HpDash& d) {
+size_t weatherBasic(const HpDash& d) {
   // La maison, mesurée par la centrale, sous la météo (ou seule si la météo manque).
   char indoor[48] = "";
   if (d.env.known) {
@@ -422,7 +422,7 @@ void weather(const HpDash& d) {
     textMid(0, Y(80), LCD_W, "Météo indisponible", F_MEDIUM, P->muted, P->bg);
     textMid(0, Y(112), LCD_W, "Choisis la ville dans l'application", F_SMALL, P->muted, P->bg);
     if (indoor[0]) textMid(0, Y(160), LCD_W, indoor, F_MEDIUM, P->text, P->bg);
-    return;
+    return 0;
   }
   const int halves = d.weather.next ? 2 : 1;
   for (int i = 0; i < halves; ++i) {
@@ -434,6 +434,157 @@ void weather(const HpDash& d) {
     textMid(x, Y(164 - (indoor[0] ? 18 : 0)), w, text, F_MEDIUM, P->text, P->bg);
   }
   if (indoor[0]) textMid(0, Y(173), LCD_W, indoor, F_SMALL, P->muted, P->bg);
+  return 0;
+}
+
+// --- Météo détaillée : page 1 « maintenant et prochaines heures », page 2 « jours et détails ». ---
+const char* skyWord(hpui::Sky sky) {
+  static const char* const words[] = {"Ensoleillé", "Éclaircies", "Nuageux", "Brouillard", "Pluie", "Neige", "Orage"};
+  return words[sky];
+}
+// Disque derrière l'icône : jaune au soleil, bleu sous la pluie… (sombre la nuit).
+uint16_t skyTint(hpui::Sky sky) {
+  static const uint16_t day[] = {RGB(255, 226, 140), RGB(255, 236, 176), RGB(222, 230, 238), RGB(226, 229, 231),
+                                 RGB(190, 214, 244), RGB(228, 238, 250), RGB(214, 200, 236)};
+  static const uint16_t night[] = {RGB(96, 92, 120), RGB(84, 92, 128), RGB(70, 84, 124), RGB(72, 86, 124),
+                                   RGB(62, 92, 150), RGB(86, 104, 150), RGB(86, 74, 140)};
+  return (P == &NIGHT_COLORS ? night : day)[sky];
+}
+uint16_t rainColor() { return P == &NIGHT_COLORS ? RGB(130, 178, 255) : RGB(48, 110, 196); }
+// Barre de probabilité de pluie sous une colonne, puis le pourcentage.
+void rainBar(int x, int y, int w, int pop, uint16_t bg, bool percent = true) {
+  if (pop < 0) return;
+  const int bar = std::max(3, WIDE ? 5 : 4);
+  drawRound(x, y, w, bar, bar / 2, P->track, bg);
+  if (pop > 0) drawRound(x, y, std::max(bar, w * std::min(pop, 100) / 100), bar, bar / 2, rainColor(), bg);
+  if (!percent || pop < 10) return;
+  char text[8];
+  snprintf(text, sizeof(text), "%d %%", pop);
+  textMid(x - 4, y + bar, w + 8, text, F_TINY, pop >= 30 ? rainColor() : P->muted, bg);
+}
+const char* windName(int degrees) {
+  static const char* const names[] = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"};
+  return degrees < 0 ? "" : names[((degrees + 22) / 45) % 8];
+}
+std::string tenthsText(int tenths) {  // « 3,2 »
+  char text[24];
+  snprintf(text, sizeof(text), "%d,%d", tenths / 10, tenths % 10);
+  return text;
+}
+
+void weatherNow(const HpDash& d, int bottom) {
+  const hpui::Outlook& o = d.outlook;
+  const int x = X(6), w = LCD_W - 2 * X(6), top = 4, h = Y(62);
+  card(x, top, w, h, P->card);
+  const int radius = std::min(h / 2 - 3, X(33)), cx = x + X(8) + radius, cy = top + h / 2;
+  drawDisc(HpDisc{cx, cy, radius, skyTint(o.sky), P->card});
+  const HpImage& icon = *miniSky(o.sky);
+  drawImage(cx - icon.w / 2, cy - icon.h / 2, icon, HpDisc{0, 0, 0, skyTint(o.sky), skyTint(o.sky)});
+  const int tx = cx + radius + X(12), tw = x + w - tx - 6;
+  char text[48];
+  snprintf(text, sizeof(text), "%d°", o.temp);
+  const int line = top + 3;
+  drawTextIn(tx, textWidth(text, F_MEDIUM) + 2, line, text, F_MEDIUM, P->text, P->card);
+  textLeft(tx + textWidth(text, F_MEDIUM) + X(10), line + (F_MEDIUM.height - F_SMALL.height) / 2 + 1, tw - textWidth(text, F_MEDIUM) - X(10), skyWord(o.sky), F_SMALL, P->muted, P->card);
+  int y = line + F_MEDIUM.height + 1;
+  int n = snprintf(text, sizeof(text), "Ressenti %d°", o.feels);
+  if (o.humidity >= 0) snprintf(text + n, sizeof(text) - n, "   Humidité %d %%", o.humidity);
+  textLeft(tx, y, tw, text, F_TINY, P->text, P->card);
+  y += F_TINY.height;
+  n = 0;
+  text[0] = 0;
+  if (o.wind >= 0) n = snprintf(text, sizeof(text), "Vent %d km/h %s", o.wind, windName(o.direction));
+  if (o.pressure >= 0 && n >= 0 && static_cast<size_t>(n) < sizeof(text)) snprintf(text + n, sizeof(text) - n, "%s%d hPa", n ? "   " : "", o.pressure);
+  textLeft(tx, y, tw, text, F_TINY, P->muted, P->card);
+
+  // Prochaines heures, de deux en deux.
+  const int cols = WIDE ? 8 : 6, top2 = top + h + 4, h2 = bottom - top2;
+  card(x, top2, w, h2, P->card);
+  const int cw = w / cols;
+  for (int i = 0; i < cols && static_cast<size_t>(2 * i) < o.hours.size(); ++i) {
+    const hpui::HourFc& hr = o.hours[2 * i];
+    const int cx0 = x + i * cw;
+    char label[8];
+    snprintf(label, sizeof(label), "%dh", hr.hour);
+    int yy = top2 + 3;
+    textMid(cx0, yy, cw, label, F_TINY, P->muted, P->card);
+    yy += F_TINY.height;
+    drawImage(cx0 + (cw - 32) / 2, yy, *miniSky(hr.sky), HpDisc{0, 0, 0, P->card, P->card});
+    yy += 33;
+    snprintf(label, sizeof(label), "%d°", hr.temp);
+    textMid(cx0, yy, cw, label, F_SMALL, P->text, P->card);
+    yy += F_SMALL.height + 1;
+    rainBar(cx0 + 7, yy, cw - 14, hr.pop, P->card);
+  }
+}
+
+void weatherDays(const HpDash& d, int bottom) {
+  const hpui::Outlook& o = d.outlook;
+  const int gap = X(4), x0 = X(6), cw = (LCD_W - 2 * x0 - 4 * gap) / 5, h = Y(100);
+  static const char* const names[] = {"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."};
+  for (size_t i = 0; i < 5 && i < o.days.size(); ++i) {
+    const hpui::DayFc& day = o.days[i];
+    const int x = x0 + static_cast<int>(i) * (cw + gap);
+    card(x, 4, cw, h, i ? P->card : P->goodBg);
+    const uint16_t bg = i ? P->card : P->goodBg;
+    int y = 5;
+    textMid(x, y, cw, i ? (day.weekday >= 0 ? names[day.weekday] : "") : "auj.", F_SMALL, P->text, bg);
+    y += F_SMALL.height;
+    drawImage(x + (cw - 32) / 2, y, *miniSky(day.sky), HpDisc{0, 0, 0, bg, bg});
+    y += 33;
+    char text[12];
+    snprintf(text, sizeof(text), "%d°", day.tmax);
+    textMid(x, y, cw, text, F_SMALL, P->text, bg);
+    y += F_SMALL.height;
+    snprintf(text, sizeof(text), "%d°", day.tmin);
+    textMid(x, y, cw, text, F_TINY, P->muted, bg);
+    y += F_TINY.height + 2;
+    rainBar(x + 7, y, cw - 14, day.pop, bg, false);
+  }
+  // Détails d'aujourd'hui, et la maison.
+  const int top = 4 + h + 4;
+  card(x0, top, LCD_W - 2 * x0, bottom - top, P->card);
+  const hpui::DayFc empty;
+  const hpui::DayFc& t = o.days.empty() ? empty : o.days[0];
+  int y = top + 3;
+  const int tx = x0 + X(8), tw = LCD_W - 2 * x0 - X(16);
+  char a[24], b[24], text[80];
+  text[0] = 0;
+  if (t.sunrise >= 0 && t.sunset >= 0) {
+    clockText(a, sizeof(a), t.sunrise);
+    clockText(b, sizeof(b), t.sunset);
+    snprintf(text, sizeof(text), "Soleil %s - %s", a, b);
+  }
+  if (t.uv >= 0) {
+    const size_t n = strlen(text);
+    snprintf(text + n, sizeof(text) - n, "%sUV %d", n ? "    " : "", t.uv);
+  }
+  textLeft(tx, y, tw, text, F_TINY, P->text, P->card);
+  y += F_TINY.height + 1;
+  text[0] = 0;
+  if (t.wind >= 0) snprintf(text, sizeof(text), "Vent max %d km/h", t.wind);
+  if (t.rain_tenths >= 0) {
+    const size_t n = strlen(text);
+    snprintf(text + n, sizeof(text) - n, "%sPluie %s mm", n ? "    " : "", tenthsText(t.rain_tenths).c_str());
+  }
+  textLeft(tx, y, tw, text, F_TINY, P->text, P->card);
+  y += F_TINY.height + 1;
+  if (d.env.known) {
+    char reading[40];
+    envText(d.env, true, reading, sizeof(reading));
+    snprintf(text, sizeof(text), "Maison  %s", reading);
+    textLeft(tx, y, tw, text, F_TINY, P->muted, P->card);
+  }
+}
+
+size_t weather(const HpDash& d) {
+  if (!d.outlook.known || d.outlook.hours.empty() || d.outlook.days.empty()) return weatherBasic(d);
+  const size_t page = std::min<size_t>(d.page, 1);
+  const int bottom = PAGER_Y - 2;
+  if (page == 0) weatherNow(d, bottom);
+  else weatherDays(d, bottom);
+  pager(page, 2);
+  return page;
 }
 
 }  // namespace
@@ -466,6 +617,15 @@ std::string hpDashSignature(const HpDash& d) {
     number(f.known);
     if (!f.known) return;
     for (int v : {static_cast<int>(f.sky), f.tmin, f.tmax, static_cast<int>(f.next), static_cast<int>(f.next_sky), f.next_tmin, f.next_tmax}) number(v);
+  };
+  const auto outlook = [&] {
+    const hpui::Outlook& o = d.outlook;
+    number(o.known);
+    if (!o.known) return;
+    for (int v : {o.temp, o.feels, o.humidity, o.pressure, o.wind, o.gust, o.direction, static_cast<int>(o.sky)}) number(v);
+    for (const hpui::HourFc& h : o.hours) for (int v : {h.hour, h.temp, h.pop, static_cast<int>(h.sky)}) number(v);
+    for (const hpui::DayFc& day : o.days)
+      for (int v : {day.weekday, day.tmin, day.tmax, day.pop, day.rain_tenths, day.wind, day.uv, day.sunrise, day.sunset, static_cast<int>(day.sky)}) number(v);
   };
   const auto env = [&] {
     number(d.env.known);
@@ -501,7 +661,7 @@ std::string hpDashSignature(const HpDash& d) {
       break;
     case dash::SHOPPING: items(); break;
     case dash::MORE: number(d.satellite); break;
-    case dash::WEATHER: forecast(); env(); break;
+    case dash::WEATHER: forecast(); outlook(); env(); break;
   }
   return s;
 }
@@ -517,7 +677,7 @@ size_t hpDashDraw(const HpDash& d) {
     case dash::ROUTINE: page = routine(d); break;
     case dash::SHOPPING: page = shopping(d); break;
     case dash::MORE: more(d); break;
-    case dash::WEATHER: weather(d); break;
+    case dash::WEATHER: page = weather(d); break;
   }
   tabs(d.tab);
   return page;

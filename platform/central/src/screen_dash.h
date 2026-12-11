@@ -14,6 +14,7 @@ struct HpDash {
   size_t page = 0;
   int minute = -1, day = 0, month = 0, weekday = 0;  // weekday : 0 = dimanche ; minute -1 : heure inconnue
   hpui::Forecast weather;                             // known faux : pas de prévision pour aujourd'hui
+  hpui::Outlook outlook;                              // météo détaillée (onglet Météo)
   HpEnv env;                                          // la maison, mesurée par la centrale
   std::vector<dash::Day> agenda;
   std::vector<dash::Item> shopping;                   // dans l'ordre à afficher
