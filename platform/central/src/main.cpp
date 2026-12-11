@@ -21,6 +21,7 @@
 #include "peer.h"
 #include "bins.h"
 #include "update.h"
+#include "env.h"
 #if HP_HAS_TOUCH
 #include "screen_dash.h"
 #endif
@@ -45,6 +46,22 @@ std::vector<hpui::RoutineView> views; bool hasPlace=false; double placeLat=0,pla
 // Poubelles (rappel de la veille ou du jour) et courses, sur les centrales tactiles ; « sortie » se valide d'un toucher
 // et reste annulable une minute.
 bool binsDirty=true;
+#if HP_HAS_ENV
+// Capteur d'ambiance (BMP/BME) : cherché au démarrage et tant qu'il manque, puis une mesure par minute ;
+// perdu après trois lectures ratées de suite.
+hpenv::Sensor envSensor; hpenv::Reading envReading; uint32_t envAt=0; int envFails=0; bool envFound=false,envTried=false;
+void pollEnv(){
+  const uint32_t now=millis();
+  if(envTried&&now-envAt<(envFound?60000u:30000u))return;
+  envTried=true;envAt=now;
+  hpenv::Bus& bus=boardEnvBus();
+  if(!envFound){envFound=envSensor.begin(bus);if(envFound)Serial.printf("[ENV] %s found\n",hpenv::chipName(envSensor.chip()));}
+  if(!envFound)return;
+  const hpenv::Reading r=envSensor.read(bus);
+  if(r.ok){envReading=r;envFails=0;}
+  else if(++envFails>=3){envReading=hpenv::Reading();envFound=false;envFails=0;Serial.println("[ENV] sensor lost");}
+}
+#endif
 #if HP_HAS_TOUCH
 std::string binsJson,shoppingJson,binsMarkedNames; hpbins::Reminder binsDue; std::vector<std::string> binsMarked; uint32_t binsMarkedAt=0; bool binsMarkedOn=false;
 // Tableau de bord : ce qu'il montre, l'onglet affiché et les réglages d'écran de cette centrale.
@@ -165,6 +182,11 @@ hpui::Mode screenMode(){
   return screen.mode(apMode||(!hpIsSatellite()&&(!sdOk||!journalOk)),millis(),!views.empty());}
 // Redessine seulement quand le contenu change.
 void drawScreen(){
+#ifdef HP_CAN_FLIP
+  // Écran retourné par le réglage de l'application : l'orientation change avant le redessin (la signature en tient compte).
+  static bool flipped=false;
+  if(screenCfg.flip!=flipped){flipped=screenCfg.flip;boardFlip(flipped);shown="";}
+#endif
 #if HP_HAS_TOUCH
   // Une routine qui commence rallume l'écran et passe devant ; sans toucher, on y revient.
   static bool routine=false;if(!views.empty()&&!routine)screen.wake(millis());routine=!views.empty();
@@ -182,6 +204,10 @@ void drawScreen(){
     const hpui::Forecast& sky=hpWeather();char date[12]="";if(timeKnown)strftime(date,sizeof(date),"%Y-%m-%d",&t);
     board.tab=nav.tab;board.page=nav.page;board.minute=minute;board.day=t.tm_mday;board.month=t.tm_mon+1;board.weekday=t.tm_wday;
     board.weather=sky;board.weather.known=timeKnown&&sky.known&&sky.date==date;board.live=!views.empty();board.satellite=hpIsSatellite();
+#if HP_HAS_ENV
+    board.env=HpEnv();
+    if(envReading.ok){board.env.known=true;board.env.tenths=static_cast<int>(lroundf(envReading.temperature*10));if(envReading.humidity>=0)board.env.humidity=static_cast<int>(lroundf(envReading.humidity));if(envReading.pressure>=0)board.env.pressure=static_cast<int>(lroundf(envReading.pressure));}
+#endif
     board.bins=binsState();board.binsNames=binsMarkedOn?binsMarkedNames:binsNames(binsDue);board.binsWhen=binsDue.when==hpbins::WHEN_EVE?"Ce soir":"Ce matin";
     next+=hpDashSignature(board).c_str();
   }
@@ -311,7 +337,11 @@ void setup(){boardPower();delay(250);Serial.begin(115200);uint32_t wait=millis()
     else startMdns();
     startHttp();drawScreen();
   }else startAp();Serial.println("[READY] s=status, compact, key, newkey, x=clear Wi-Fi, ota-token <secret>, devices, unpair-all, peer-forget, promote");}
-void loop(){if(apMode)dns.processNextRequest();if(httpStarted)server.handleClient();maintainJournal();handleButton();hpPeerTick(!apMode&&WiFi.status()==WL_CONNECTED);if(hpPeerGaveUp()){hpHost=hpConfig.hostname;startMdns();shown="";}
+void loop(){
+#if HP_HAS_ENV
+  pollEnv();
+#endif
+  if(apMode)dns.processNextRequest();if(httpStarted)server.handleClient();maintainJournal();handleButton();hpPeerTick(!apMode&&WiFi.status()==WL_CONNECTED);if(hpPeerGaveUp()){hpHost=hpConfig.hostname;startMdns();shown="";}
 #if HP_HAS_TOUCH
 handleTouch();
 #endif

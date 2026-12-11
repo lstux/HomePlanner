@@ -18,7 +18,8 @@ constexpr const char* TZ_FRANCE = "CET-1CEST,M3.5.0,M10.5.0/3";
 
 enum Mood { BRAVO, CONTENT, THINK, COMFORT };
 // Pose liée à l'étape en cours (comme dans la WebApp : STEP_POSES) ; seulement quand tout va bien.
-enum Pose { POSE_NONE, POSE_WAKE, POSE_EAT, POSE_TEETH, POSE_BATH, POSE_PYJAMA };
+// POSE_SLEEP n'est liée à aucune étape : c'est la mascotte qui dort, à l'accueil la nuit (cartes tactiles).
+enum Pose { POSE_NONE, POSE_WAKE, POSE_EAT, POSE_TEETH, POSE_BATH, POSE_PYJAMA, POSE_SLEEP };
 Pose poseOfStep(const std::string& stepId);
 
 struct RoutineView {

@@ -3,11 +3,18 @@
 #include "dash.h"
 #include "screen.h"
 
+// Capteur d'ambiance de la centrale (BMP/BME) : dixièmes de °C, % d'humidité et hPa ; -1 : non mesuré.
+struct HpEnv {
+  bool known = false;
+  int tenths = 0, humidity = -1, pressure = -1;
+};
+
 struct HpDash {
   dash::Tab tab = dash::HOME;
   size_t page = 0;
   int minute = -1, day = 0, month = 0, weekday = 0;  // weekday : 0 = dimanche ; minute -1 : heure inconnue
   hpui::Forecast weather;                             // known faux : pas de prévision pour aujourd'hui
+  HpEnv env;                                          // la maison, mesurée par la centrale
   std::vector<dash::Day> agenda;
   std::vector<dash::Item> shopping;                   // dans l'ordre à afficher
   dash::Routine routine;

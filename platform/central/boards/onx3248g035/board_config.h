@@ -27,6 +27,8 @@
 #define LCD_SPI_HZ (40 * 1000 * 1000)  // 80 MHz dans les exemples ; 40 laisse de la marge pour les fils
 // Ordre des couleurs BGR (0x08) ; MV (0x20) met l'écran en paysage. 0xE8 pour tourner de 180°.
 #define LCD_MADCTL 0x28
+#define HP_CAN_FLIP 1  // boardFlip() : le réglage « Écran retourné » de l'application inverse MX et MY (0xC0)
+#define HP_HAS_ENV 1   // capteur BMP/BME sur le même bus I2C (SDA 8, SCL 7), en 0x76 ou 0x77
 // Expandeur PCF8574 : reset de l'écran sur P6, chip select de la SD (à laisser haut) sur P7.
 #define PCF8574_ADDR 0x38
 #define PCF8574_LCD_RST 6
