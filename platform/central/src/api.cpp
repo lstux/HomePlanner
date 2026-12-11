@@ -185,10 +185,10 @@ bool readString(JsonVariantConst value, size_t max, std::string& out) {
 }
 
 // Une autre centrale de la maison (satellite) valide ce qui se fait depuis la pièce : cases des routines, poubelles sorties
-// et articles de courses cochés.
+// articles de courses et tâches cochés.
 // Réglages, contacts, lieux et droits restent aux adultes depuis un téléphone.
 bool peerMayWrite(const home::Command& c) {
-  return c.entity_type == "progress" || (c.entity_type == "list" && (c.entity_id == "bins" || c.entity_id == "shopping"));
+  return c.entity_type == "progress" || (c.entity_type == "list" && (c.entity_id == "bins" || c.entity_id == "shopping" || c.entity_id == "todo"));
 }
 
 // Copie du journal pour un satellite qui a une carte SD (ou un admin) : l'état entier, révisions et séquence comprises.

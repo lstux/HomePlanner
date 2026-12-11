@@ -17,7 +17,7 @@ enum HpPeerState { PEER_NONE, PEER_SEARCH, PEER_WAITING, PEER_SATELLITE };
 struct HpMirror {
   std::string family;                          // réglages du foyer (JSON)
   std::map<std::string, std::string> progress;  // cases cochées par membre, routine et jour
-  std::string bins, shopping;                   // listes « bins » (poubelles sorties) et « shopping » (courses), en JSON
+  std::string bins, shopping, todo;             // listes « bins » (poubelles sorties), « shopping » (courses) et « todo » (à faire), en JSON
   std::map<std::string, std::string> events;    // listes « events0 » à « events7 » (agenda, écrans tactiles)
   std::map<std::string, uint32_t> revisions;    // « type:id » → révision sur la centrale principale
   uint64_t sequence = 0;

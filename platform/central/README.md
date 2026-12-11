@@ -34,11 +34,15 @@ Pins and display settings come from the [vendor repository](https://github.com/X
 
 The T-HMI is the household dashboard, with five tabs at the bottom (logic in `dash.cpp`, drawing in `screen_dash.cpp`):
 
+The bottom bar has seven tabs: Accueil, Météo, Agenda, Routine, Courses, À faire, Plus (on 320 px only the open tab shows its name). Cards carry a coloured edge and the weather icons a sky-coloured disc.
+
 - **Accueil**: clock, date and mascot; today's and tomorrow's weather; the next events; the bins reminder (tap when they are out, tap again within one minute to undo) or else the shopping count.
 - **Agenda**: events and birthdays of the next 14 days, a colour per person, paged. A timed event of today disappears one hour after its start.
 - **Routine**: two children per page, three steps each; tap a step to tick or untick it. Gauges are shown while a routine is running.
 - **Courses**: tap an item to tick or untick it; the order stays put while the tab is open. Items are added from the app.
-- **Plus**: weather (two pages: now with the next hours and rain probability, then five days with sun, UV, wind, rain and the indoor line; `outlook.cpp`, same Open-Meteo request, touch boards only), network information (« Code », « Éteindre », « Retour »), pairing code (primary only), screen off.
+- **Météo** (second tab): two pages: now with the next hours and rain probability, then five days with sun, UV, wind, rain and the indoor line (`outlook.cpp`, same Open-Meteo request).
+- **À faire**: the app's to-do list, one task per row; tap to tick or untick (shared with satellites like the shopping list).
+- **Plus**: network information (« Code », « Éteindre », « Retour »), pairing code (primary only), screen off.
 
 A starting routine wakes the screen and shows its tab; after the delay without touch (30 s by default) the screen goes back to the routine, or to Accueil when there is none. **Off windows** (21:00–06:30 by default) and the delay are set per central in the app (⚙️ → Appareils), stored in the household config as `screens[<"primary" or satellite name>] = {"delay": seconds, "off": [{"from":"HH:MM","to":"HH:MM"}]}`; an empty list means never off. Outside the windows the screen stays on. Inside one, a touch wakes it without activating anything and it goes off again after the delay; a routine, a pairing request or a fault keep it on. Data received does not wake it. A blue dot marks where a touch was read on the information and pairing screens, and the serial console prints raw values for every touch; if the dot is far from the finger, adjust `TOUCH_RAW*` in `board_config.h`.
 

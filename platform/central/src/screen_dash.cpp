@@ -62,6 +62,9 @@ void textMid(int x, int y, int width, const std::string& text, const HpFont& fon
   drawTextIn(x, width, y, shorten(text, font, width).c_str(), font, fg, bg);
 }
 void card(int x, int y, int w, int h, uint16_t color) { drawRound(x, y, w, h, 9, color, P->bg); }
+// Liseré de couleur sur le bord gauche d'une carte : un repère de ce qu'elle montre.
+void accent(int x, int y, int h, uint16_t color) { drawRect(x, y + 7, X(4) > 3 ? X(4) : 3, h - 14, color); }
+uint16_t skyTint(hpui::Sky sky);
 uint16_t rgb(uint32_t c) { return RGB((c >> 16) & 255, (c >> 8) & 255, c & 255); }
 // Case à cocher : bord vert, coche quand c'est fait. Dessinée pour 22 pixels, étirée à BOX.
 int boxed(int v) { return v * BOX / 22; }
@@ -78,20 +81,34 @@ void box(int x, int y, bool done, uint16_t bg) {
 constexpr int BOX_TEXT = X(7) + BOX + 6;
 
 void tabs(dash::Tab current) {
-  static const char* const names[] = {"Accueil", "Agenda", "Routine", "Courses", "Plus"};
-  const HpImage* const icons[] = {&img_tab_home, &img_tab_agenda, &img_tab_check, &img_tab_cart, &img_tab_more};
-  const int selected = current == dash::WEATHER ? dash::MORE : current;
-  const int icon = WIDE ? 7 : 5, label = icon + (WIDE ? 24 : 22);
+  struct Entry {
+    dash::Tab tab;
+    const char* name;
+    const HpImage* icon;
+  };
+  static const Entry entries[] = {{dash::HOME, "Accueil", &img_tab_home},   {dash::WEATHER, "Météo", &img_tab_weather},
+                                  {dash::AGENDA, "Agenda", &img_tab_agenda}, {dash::ROUTINE, "Routine", &img_tab_check},
+                                  {dash::SHOPPING, "Courses", &img_tab_cart}, {dash::TODO, "À faire", &img_tab_todo},
+                                  {dash::MORE, "Plus", &img_tab_more}};
+  constexpr int COUNT = 7;
+  // Sept onglets : sur 320 pixels, seul le nom de l'onglet affiché tient sous son icône (il peut dépasser sur les côtés,
+  // les voisins n'ont pas de texte).
+  const int icon = WIDE ? 7 : 4, label = icon + (WIDE ? 24 : 21);
   drawRect(0, TABS_Y, LCD_W, TABS_H, P->card);
   drawRect(0, TABS_Y, LCD_W, 1, P->track);
-  for (int i = 0; i < 5; ++i) {
-    const int w = LCD_W / 5, x = i * w;
-    const bool on = i == selected;
+  for (int i = 0; i < COUNT; ++i) {
+    const int w = LCD_W / COUNT, x = i * w + (i == COUNT - 1 ? LCD_W - COUNT * w : 0), cell = i == COUNT - 1 ? LCD_W - x : w;
+    const bool on = entries[i].tab == current;
     const uint16_t bg = on ? P->nav : P->card, fg = on ? P->navText : P->muted;
-    if (on) drawRect(x, TABS_Y, w, TABS_H, bg);
-    drawMask(x + (w - 20) / 2, TABS_Y + icon, *icons[i], fg, bg);
-    textMid(x, TABS_Y + label, w, names[i], F_TINY, fg, bg);
-    zone(x, TABS_Y - 3, w, TABS_H + 3, ACT_TAB, i);
+    if (on) drawRect(x, TABS_Y, cell, TABS_H, bg);
+    drawMask(x + (cell - 20) / 2, TABS_Y + icon, *entries[i].icon, fg, bg);
+    if (WIDE) textMid(x, TABS_Y + label, cell, entries[i].name, F_TINY, fg, bg);
+    else if (on) {
+      const int wide = std::min(LCD_W, textWidth(entries[i].name, F_TINY) + 8);
+      const int left = std::max(0, std::min(LCD_W - wide, x + cell / 2 - wide / 2));
+      drawTextIn(left, wide, TABS_Y + label, entries[i].name, F_TINY, fg, bg);
+    }
+    zone(x, TABS_Y - 3, cell, TABS_H + 3, ACT_TAB, entries[i].tab);
   }
 }
 
@@ -114,11 +131,12 @@ const char* const kShortMonths[] = {"janv.", "févr.", "mars", "avr.", "mai", "j
 
 void forecastHalf(int x, const char* label, hpui::Sky sky, int tmin, int tmax) {
   const int top = Y(4), height = Y(44);
-  drawImage(x + 2, top + (height - 32) / 2, *miniSky(sky), HpDisc{0, 0, 0, P->card, P->card});
-  textLeft(x + X(35), Y(10), X(60), label, F_TINY, P->muted, P->card);
+  drawDisc(HpDisc{x + 8 + 16, top + height / 2, 19, skyTint(sky), P->card});
+  drawImage(x + 8, top + (height - 32) / 2, *miniSky(sky), HpDisc{0, 0, 0, skyTint(sky), skyTint(sky)});
+  textLeft(x + X(38), Y(10), X(58), label, F_TINY, P->muted, P->card);
   char text[20];
   snprintf(text, sizeof(text), "%d°/%d°", tmin, tmax);
-  textLeft(x + X(35), Y(10) + F_TINY.height, X(61), text, F_SMALL, P->text, P->card);
+  textLeft(x + X(38), Y(10) + F_TINY.height, X(58), text, F_SMALL, P->text, P->card);
 }
 
 // « 21,3° » (virgule française, signe devant le chiffre), puis « 48 % » et « 1012 hPa » s'ils sont connus.
@@ -191,6 +209,7 @@ void home(const HpDash& d) {
   // Météo d'aujourd'hui et de demain.
   const int right = X(120), cardW = X(196);
   card(right, Y(4), cardW, Y(44), P->card);
+  if (d.weather.known) accent(right, Y(4), Y(44), skyTint(d.weather.sky));
   // Sur les grands écrans, la maison prend la place de « Demain » (qui reste dans l'onglet Météo).
   const bool indoor = WIDE && d.env.known;
   if (d.weather.known) {
@@ -207,6 +226,7 @@ void home(const HpDash& d) {
 
   // Les prochains événements.
   card(right, Y(52), cardW, Y(90), P->card);
+  accent(right, Y(52), Y(90), P->next);
   const int rowH = F_SMALL.height + 1, limit = Y(141);
   int y = Y(54);
   for (const dash::Day& day : d.agenda) {
@@ -230,12 +250,14 @@ void home(const HpDash& d) {
     const bool done = d.bins == BINS_DONE;
     const uint16_t bg = done ? P->goodBg : P->warnBg, color = done ? P->good : P->warn;
     card(right, low, cardW, lowH, bg);
+    accent(right, low, lowH, color);
     drawBin(X(128), low + (lowH - 24) / 2, color, bg);
     textLeft(X(158), Y(149), X(154), done ? "Poubelles sorties" : d.binsWhen + " : " + d.binsNames, F_SMALL, P->text, bg);
     textLeft(X(158), Y(149) + F_SMALL.height + 2, X(154), done ? "Toucher pour annuler" : "Toucher quand c'est fait", F_TINY, color, bg);
     zone(right - 4, low - 3, cardW + 8, lowH + 4, ACT_BINS);
   } else {
     card(right, low, cardW, lowH, P->card);
+    accent(right, low, lowH, P->good);
     size_t left = 0;
     std::string names;
     for (const dash::Item& i : d.shopping)
@@ -369,29 +391,36 @@ size_t routine(const HpDash& d) {
   return page;
 }
 
-size_t shopping(const HpDash& d) {
-  if (d.shopping.empty()) {
+// cols : 2 pour les articles (noms courts), 1 pour les tâches (phrases).
+size_t itemList(const HpDash& d, const std::vector<dash::Item>& list, const char* empty, int cols) {
+  if (list.empty()) {
     drawImage((LCD_W - 96) / 2, Y(30), img_rabbit_small, HpDisc{0, 0, 0, P->bg, P->bg});
-    textMid(0, Y(140), LCD_W, "La liste est vide", F_SMALL, P->muted, P->bg);
+    textMid(0, Y(140), LCD_W, empty, F_SMALL, P->muted, P->bg);
     return 0;
   }
-  const bool paged = d.shopping.size() > 8;
-  const size_t per = paged ? 6 : 8, pages = (d.shopping.size() + per - 1) / per, page = std::min(d.page, pages - 1);
+  const size_t full = 4 * cols;
+  const bool paged = list.size() > full;
+  const size_t per = paged ? 3 * cols : full, pages = (list.size() + per - 1) / per, page = std::min(d.page, pages - 1);
   const int rows = paged ? 3 : 4, space = paged ? PAGER_Y - 2 : TABS_Y;
   const int height = (space - 4) / rows - 4;
-  for (size_t k = 0; k < per && page * per + k < d.shopping.size(); ++k) {
+  const int cardW = cols == 2 ? X(151) : LCD_W - 2 * X(6);
+  for (size_t k = 0; k < per && page * per + k < list.size(); ++k) {
     const size_t index = page * per + k;
-    const dash::Item& item = d.shopping[index];
-    const int x = X(6) + static_cast<int>(k % 2) * X(157), y = 4 + static_cast<int>(k / 2) * (height + 4);
+    const dash::Item& item = list[index];
+    const int x = X(6) + static_cast<int>(k % cols) * X(157), y = 4 + static_cast<int>(k / cols) * (height + 4);
     const uint16_t bg = item.done ? P->goodBg : P->card;
-    card(x, y, X(151), height, bg);
+    card(x, y, cardW, height, bg);
+    accent(x, y, height, item.done ? P->good : P->next);
     box(x + X(7), y + (height - BOX) / 2, item.done, bg);
-    textLeft(x + BOX_TEXT, y + (height - F_SMALL.height) / 2, X(151) - BOX_TEXT - 5, item.name, F_SMALL, item.done ? P->muted : P->text, bg);
-    zone(x, y, X(154), height + 3, ACT_ITEM, static_cast<int>(index));
+    textLeft(x + BOX_TEXT, y + (height - F_SMALL.height) / 2, cardW - BOX_TEXT - 5, item.name, F_SMALL, item.done ? P->muted : P->text, bg);
+    zone(x, y, cardW + X(3), height + 3, ACT_ITEM, static_cast<int>(index));
   }
   pager(page, pages);
   return page;
 }
+
+size_t shopping(const HpDash& d) { return itemList(d, d.shopping, "La liste est vide", 2); }
+size_t todo(const HpDash& d) { return itemList(d, d.todo, "Rien à faire !", 1); }
 
 void more(const HpDash& d) {
   struct Choice {
@@ -399,7 +428,7 @@ void more(const HpDash& d) {
     HpAction action;
     int arg;
   };
-  std::vector<Choice> choices = {{"Météo", ACT_TAB, dash::WEATHER}, {"Infos réseau", ACT_INFO, 0}};
+  std::vector<Choice> choices = {{"Infos réseau", ACT_INFO, 0}};
   if (!d.satellite) choices.push_back({"Code d'appairage", ACT_PAIR, 0});
   choices.push_back({"Éteindre l'écran", ACT_OFF, 0});
   for (size_t i = 0; i < choices.size(); ++i) {
@@ -606,8 +635,8 @@ std::string hpDashSignature(const HpDash& d) {
       }
     }
   };
-  const auto items = [&] {
-    for (const dash::Item& i : d.shopping) {
+  const auto items = [&](const std::vector<dash::Item>& list) {
+    for (const dash::Item& i : list) {
       word(i.name);
       number(i.done);
     }
@@ -639,7 +668,7 @@ std::string hpDashSignature(const HpDash& d) {
       env();
       forecast();
       agendaDays();
-      items();
+      items(d.shopping);
       break;
     case dash::AGENDA: agendaDays(); break;
     case dash::ROUTINE:
@@ -659,7 +688,8 @@ std::string hpDashSignature(const HpDash& d) {
         }
       }
       break;
-    case dash::SHOPPING: items(); break;
+    case dash::SHOPPING: items(d.shopping); break;
+    case dash::TODO: items(d.todo); break;
     case dash::MORE: number(d.satellite); break;
     case dash::WEATHER: forecast(); outlook(); env(); break;
   }
@@ -676,6 +706,7 @@ size_t hpDashDraw(const HpDash& d) {
     case dash::AGENDA: page = agenda(d); break;
     case dash::ROUTINE: page = routine(d); break;
     case dash::SHOPPING: page = shopping(d); break;
+    case dash::TODO: page = todo(d); break;
     case dash::MORE: more(d); break;
     case dash::WEATHER: page = weather(d); break;
   }

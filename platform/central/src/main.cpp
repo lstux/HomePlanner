@@ -63,7 +63,7 @@ void pollEnv(){
 }
 #endif
 #if HP_HAS_TOUCH
-std::string binsJson,shoppingJson,binsMarkedNames; hpbins::Reminder binsDue; std::vector<std::string> binsMarked; uint32_t binsMarkedAt=0; bool binsMarkedOn=false;
+std::string binsJson,shoppingJson,todoJson,binsMarkedNames; hpbins::Reminder binsDue; std::vector<std::string> binsMarked; uint32_t binsMarkedAt=0; bool binsMarkedOn=false;
 // Tableau de bord : ce qu'il montre, l'onglet affiché et les réglages d'écran de cette centrale.
 HpDash board; dash::Navigation nav; dash::ScreenSettings screenCfg=dash::screenSettings("",""); std::string today;
 constexpr uint32_t kBinsUndoMs=60000;
@@ -101,9 +101,10 @@ void tapStep(size_t column,size_t index){
   if(!writeShared("progress",entity.c_str(),[&](const std::string& current){return dash::markStep(current,today,step.id,!step.done,ms);}))Serial.println("[ROUTINE] could not save");
 }
 void tapItem(size_t index){
-  if(index>=board.shopping.size())return;
-  const dash::Item item=board.shopping[index];const uint64_t ms=nowMs();
-  if(!writeShared("list","shopping",[&](const std::string& current){return dash::markItem(current,item.id,!item.done,ms);}))Serial.println("[SHOPPING] could not save");
+  const bool todo=nav.tab==dash::TODO;const std::vector<dash::Item>& list=todo?board.todo:board.shopping;
+  if(index>=list.size())return;
+  const dash::Item item=list[index];const uint64_t ms=nowMs();
+  if(!writeShared("list",todo?"todo":"shopping",[&](const std::string& current){return dash::markItem(current,item.id,!item.done,ms);}))Serial.println(todo?"[TODO] could not save":"[SHOPPING] could not save");
 }
 #endif
 void refreshLife(){
@@ -135,13 +136,13 @@ void refreshLife(){
 #endif
   if(sat){progress=hpMirror().progress;if(changed&&hpMirror().known)takeFamily(hpMirror().family);
 #if HP_HAS_TOUCH
-    binsJson=hpMirror().bins;shoppingJson=hpMirror().shopping;
+    binsJson=hpMirror().bins;shoppingJson=hpMirror().shopping;todoJson=hpMirror().todo;
     for(const auto& list:hpMirror().events)events.push_back(list.second);
 #endif
   }
   else{
 #if HP_HAS_TOUCH
-    binsJson.clear();shoppingJson.clear();
+    binsJson.clear();shoppingJson.clear();todoJson.clear();
 #endif
   for(const auto& item:journal->core().entities()){
     const home::Entity& e=item.second;
@@ -151,6 +152,7 @@ void refreshLife(){
 #if HP_HAS_TOUCH
     else if(e.entity_type=="list"&&e.entity_id=="bins")binsJson=e.payload;
     else if(e.entity_type=="list"&&e.entity_id=="shopping")shoppingJson=e.payload;
+    else if(e.entity_type=="list"&&e.entity_id=="todo")todoJson=e.payload;
     else if(e.entity_type=="list"&&e.entity_id.compare(0,6,"events")==0)events.push_back(e.payload);
 #endif
   }}
@@ -161,6 +163,9 @@ void refreshLife(){
   std::vector<dash::Item> items=dash::shopping(shoppingJson);
   if(nav.tab==dash::SHOPPING)dash::keepOrder(items,board.shopping);
   board.shopping.swap(items);
+  std::vector<dash::Item> tasks=dash::shopping(todoJson);
+  if(nav.tab==dash::TODO)dash::keepOrder(tasks,board.todo);
+  board.todo.swap(tasks);
 #endif
   struct timeval tv;gettimeofday(&tv,nullptr);
   if(tv.tv_sec<=1700000000)return;

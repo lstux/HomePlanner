@@ -18,6 +18,7 @@ struct HpDash {
   HpEnv env;                                          // la maison, mesurée par la centrale
   std::vector<dash::Day> agenda;
   std::vector<dash::Item> shopping;                   // dans l'ordre à afficher
+  std::vector<dash::Item> todo;                       // la liste « À faire », de même
   dash::Routine routine;
   bool live = false;                                  // une routine est en cours : jauges affichées
   HpBins bins = BINS_NONE;
