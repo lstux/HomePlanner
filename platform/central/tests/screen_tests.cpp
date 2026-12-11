@@ -373,6 +373,43 @@ static void testDash() {
   d.weather.next_tmax = 13;
   assert(hpDashSignature(d) != before);
 
+  // Météo détaillée : maintenant et heures (page 1), jours et détails (page 2).
+  {
+    hpui::Outlook& o = d.outlook;
+    o.known = true; o.temp = 12; o.feels = 9; o.humidity = 82; o.pressure = 1012; o.wind = 18; o.gust = 40; o.direction = 225;
+    o.sky = hpui::RAIN;
+    for (int i = 0; i < 16; ++i) {
+      hpui::HourFc h; h.hour = (10 + i) % 24; h.temp = 12 - i / 3; h.sky = i < 5 ? hpui::RAIN : (i < 10 ? hpui::CLOUD : hpui::PARTLY); h.pop = i < 5 ? 80 - 10 * i : (i < 10 ? 20 : 0);
+      o.hours.push_back(h);
+    }
+    for (int i = 0; i < 5; ++i) {
+      hpui::DayFc day; day.weekday = (5 + i) % 7; day.sky = static_cast<hpui::Sky>(i + 1); day.tmin = 4 + i; day.tmax = 11 + i; day.pop = 90 - 20 * i;
+      day.rain_tenths = 32 - 6 * i; day.wind = 25; day.uv = 1; day.sunrise = 8 * 60 + 12; day.sunset = 17 * 60 + 3;
+      o.days.push_back(day);
+    }
+  }
+  const std::string basic = hpDashSignature(d);
+  d.page = 0;
+  assert(hpDashDraw(d) == 0); save("meteo-complete");
+  assert(find(ACT_PAGE, 1));
+  d.page = 1;
+  assert(hpDashDraw(d) == 1); save("meteo-complete-jours");
+  d.env.known = true; d.env.tenths = 213; d.env.humidity = 48; d.env.pressure = 1012;
+  hpDashDraw(d); save("meteo-complete-maison");
+  d.env = HpEnv();
+  d.page = 7;
+  assert(hpDashDraw(d) == 1);  // ramenée dans les bornes
+  d.page = 0;
+  hpSetNight(true);
+  d.minute = 22 * 60;
+  hpDashDraw(d); save("meteo-complete-nuit");
+  hpSetNight(false);
+  d.minute = -1;
+  d.outlook.known = false;
+  assert(hpDashDraw(d) == 0 && !find(ACT_PAGE, 1));  // sans détail : l'ancien écran, sans pages
+  assert(hpDashSignature(d) != basic);
+  d.outlook = hpui::Outlook();
+
   hpSetNight(true);
   d = HpDash();
   d.minute = 21 * 60 + 30; d.day = 1; d.month = 12; d.weekday = 2; d.agenda = {today, tomorrow};

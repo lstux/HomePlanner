@@ -20,9 +20,10 @@ import { activeMembers } from "./moments.js";
 import { $, el } from "./dom.js";
 import { withScreen } from "./screens.js";
 import { withAutoUpdates } from "./ota.js";
-import { THEMES, applyTheme, loadTheme, currentTheme, mascotUrl, setMascot } from "./theme.js";
+import { THEMES, PALETTES, applyTheme, applyPalette, loadTheme, loadPalette, currentTheme, currentPalette, mascotUrl, setMascot } from "./theme.js";
 
 applyTheme(loadTheme());
+applyPalette(loadPalette());
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const DAYS = ["Di", "Lu", "Ma", "Me", "Je", "Ve", "Sa"];
@@ -414,15 +415,22 @@ function showPane(name) {
   document.querySelector("#settings .save-bar").classList.toggle("only-close", name !== "home" && name !== "routines");
   if (name === "devices") central.devices();
 }
-// Thème de cet appareil : mascottes et couleurs, appliqué tout de suite (sans « Enregistrer »).
+// Apparence de cet appareil : mascottes et couleurs, deux choix séparés, appliqués tout de suite (sans « Enregistrer »).
 function renderThemes() {
   $("theme-list").replaceChildren(...Object.entries(THEMES).map(([id, t]) => {
     const b = el("button", { type: "button", className: "theme-card" },
       el("img", { src: mascotUrl("fox-content", id), alt: "", width: 72, height: 72 }),
       el("strong", { textContent: t.label }), el("small", { textContent: t.hint }));
     b.setAttribute("aria-pressed", String(id === currentTheme()));
-    b.style.setProperty("--swatch", t.bar);
     b.onclick = () => { applyTheme(id, { save: true }); renderThemes(); };
+    return b;
+  }));
+  $("palette-list").replaceChildren(...Object.entries(PALETTES).map(([id, p]) => {
+    const b = el("button", { type: "button", className: "palette-chip" },
+      el("span", { className: "palette-dot" }), el("span", { textContent: p.label }));
+    b.setAttribute("aria-pressed", String(id === currentPalette()));
+    b.style.setProperty("--dot", p.dot);
+    b.onclick = () => { applyPalette(id, { save: true }); renderThemes(); };
     return b;
   }));
 }

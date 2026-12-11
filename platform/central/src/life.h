@@ -59,6 +59,29 @@ struct Forecast {
   Sky next_sky = CLOUD;
   int next_tmin = 0, next_tmax = 0;
 };
+// Météo détaillée des centrales tactiles (maintenant, prochaines heures, jours à venir) : Open-Meteo, même requête.
+struct HourFc {
+  int hour = 0, temp = 0, pop = -1;  // heure locale 0-23, °C, probabilité de pluie en % (-1 : inconnue)
+  Sky sky = CLOUD;
+  bool day = true;
+};
+struct DayFc {
+  int weekday = 0, tmin = 0, tmax = 0, pop = -1, rain_tenths = -1, wind = -1, uv = -1;  // 0 = dimanche ; mm x 10 ; km/h ; indice UV
+  int sunrise = -1, sunset = -1;                                                        // minutes depuis minuit
+  Sky sky = CLOUD;
+};
+struct Outlook {
+  bool known = false;
+  int temp = 0, feels = 0, humidity = -1, pressure = -1, wind = -1, gust = -1, direction = -1;  // °C, %, hPa, km/h, degrés
+  Sky sky = CLOUD;
+  bool day = true;
+  std::vector<HourFc> hours;  // à partir de l'heure courante
+  std::vector<DayFc> days;    // aujourd'hui en premier
+};
+std::string outlookUrl(double lat, double lon);
+// Remplit la prévision simple (aujourd'hui, demain) et la météo détaillée à partir de la même réponse.
+bool parseOutlook(const char* json, Forecast& forecast, Outlook& outlook);
+
 // Ville choisie dans l'application (réglages partagés) ; false si aucune.
 bool weatherPlace(const char* config_json, double& lat, double& lon);
 std::string forecastUrl(double lat, double lon);
