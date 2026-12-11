@@ -127,8 +127,10 @@ def tab_icon(kind):
 
 
 # Poses des étapes de routine (thème par défaut) : 128 px et 16 couleurs, la flash de la C6 est presque pleine.
-POSES = ("wake", "eat", "teeth", "bath", "pyjama")
+# « sleep » et les versions 96 px (accueil de la T-HMI) ne sont utilisées que par les cartes tactiles : le reste est éliminé à l'édition de liens.
+POSES = ("wake", "eat", "teeth", "bath", "pyjama", "sleep")
 POSE_SIZE = 128
+POSE_SMALL = 96
 
 
 def main_poses():
@@ -137,6 +139,10 @@ def main_poses():
         for pose in POSES:
             picture = Image.open(MASCOTS / "kids" / f"{who}-{pose}.webp").convert("RGBA").resize((POSE_SIZE, POSE_SIZE), Image.LANCZOS)
             text, size = encode(f"{who}-{pose}", picture, 16)
+            chunks.append(text)
+            total += size
+            small = picture.resize((POSE_SMALL, POSE_SMALL), Image.LANCZOS)
+            text, size = encode(f"{who}-{pose}-s", small, 16)
             chunks.append(text)
             total += size
     target = HERE.parent / "src" / "images_poses.h"

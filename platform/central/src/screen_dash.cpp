@@ -121,9 +121,32 @@ void forecastHalf(int x, const char* label, hpui::Sky sky, int tmin, int tmax) {
   textLeft(x + X(35), Y(10) + F_TINY.height, X(61), text, F_SMALL, P->text, P->card);
 }
 
+// Pose de la mascotte de l'accueil : celle de l'étape à faire du premier enfant tant que sa routine est en cours et
+// qu'il n'est pas en retard (comme la WebApp : seulement quand tout va bien), sinon celle qui dort la nuit.
+hpui::Pose homePose(const HpDash& d, bool night) {
+  if (d.live && !d.routine.columns.empty()) {
+    const dash::Column& c = d.routine.columns[0];
+    if (c.tone != 2)
+      for (const dash::Step& s : c.steps)
+        if (s.next) return hpui::poseOfStep(s.id);
+    return hpui::POSE_NONE;
+  }
+  return night ? hpui::POSE_SLEEP : hpui::POSE_NONE;
+}
+bool isNight(const HpDash& d) { return d.minute >= 0 && (d.minute >= 21 * 60 || d.minute < 5 * 60); }
+// 128 px (écrans larges) ou 96 px (colonne de 118 px de la T-HMI).
+const HpImage& homePoseImage(bool rabbit, hpui::Pose pose, bool big) {
+  static const HpImage* const pictures[2][2][6] = {
+      {{&img_fox_wake_s, &img_fox_eat_s, &img_fox_teeth_s, &img_fox_bath_s, &img_fox_pyjama_s, &img_fox_sleep_s},
+       {&img_fox_wake, &img_fox_eat, &img_fox_teeth, &img_fox_bath, &img_fox_pyjama, &img_fox_sleep}},
+      {{&img_rabbit_wake_s, &img_rabbit_eat_s, &img_rabbit_teeth_s, &img_rabbit_bath_s, &img_rabbit_pyjama_s, &img_rabbit_sleep_s},
+       {&img_rabbit_wake, &img_rabbit_eat, &img_rabbit_teeth, &img_rabbit_bath, &img_rabbit_pyjama, &img_rabbit_sleep}}};
+  return *pictures[rabbit][big][pose - 1];
+}
+
 void home(const HpDash& d) {
   // Colonne de gauche : l'heure, la date et la mascotte du moment.
-  const bool night = d.minute >= 0 && (d.minute >= 21 * 60 || d.minute < 5 * 60);
+  const bool night = isNight(d);
   const bool afternoon = d.minute >= 11 * 60 && d.minute < 17 * 60;
   const int column = X(118);
   char text[40];
@@ -137,8 +160,16 @@ void home(const HpDash& d) {
   }
   const bool rabbit = night || afternoon;
   const int helloY = WIDE ? TABS_Y - F_TINY.height - 4 : 172;
-  if (WIDE) drawImage((column - 150) / 2, helloY - 154, mascot(rabbit, hpui::CONTENT), HpDisc{0, 0, 0, P->bg, P->bg});
-  else drawImage(11, 68, rabbit ? img_rabbit_small : img_fox_small, HpDisc{0, 0, 0, P->bg, P->bg});
+  const hpui::Pose pose = homePose(d, night);
+  if (pose != hpui::POSE_NONE) {
+    const HpImage& image = homePoseImage(rabbit, pose, WIDE);
+    if (WIDE) drawImage((column - image.w) / 2, helloY - 4 - image.h, image, HpDisc{0, 0, 0, P->bg, P->bg});
+    else drawImage(11, 68, image, HpDisc{0, 0, 0, P->bg, P->bg});
+  } else if (WIDE) {
+    drawImage((column - 150) / 2, helloY - 154, mascot(rabbit, hpui::CONTENT), HpDisc{0, 0, 0, P->bg, P->bg});
+  } else {
+    drawImage(11, 68, rabbit ? img_rabbit_small : img_fox_small, HpDisc{0, 0, 0, P->bg, P->bg});
+  }
   const char* hello = d.minute < 0 ? "Bonjour !" : night ? "Bonne nuit" : d.minute < 11 * 60 ? "Bonjour !" : afternoon ? "Bel après-midi !" : "Bonne soirée !";
   textMid(0, helloY, column, hello, F_TINY, P->text, P->bg);
 
@@ -410,6 +441,7 @@ std::string hpDashSignature(const HpDash& d) {
     case dash::HOME:
       number(d.minute);
       number(d.day);
+      number(homePose(d, isNight(d)));
       forecast();
       agendaDays();
       items();

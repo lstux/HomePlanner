@@ -281,6 +281,28 @@ static void testDash() {
   hpDashDraw(d); save("accueil-poubelles");
   assert(hpDashHit(220*LCD_W/320, 170*LCD_H/240).action == ACT_BINS);
   d.bins = BINS_DONE; hpDashDraw(d); save("accueil-sorties");
+  // Routine en cours : la mascotte de l'accueil prend la pose de l'étape à faire du premier enfant (sauf s'il est en retard).
+  d.bins = BINS_NONE;
+  const std::string calm = hpDashSignature(d);
+  d.live = true;
+  d.routine.columns = {{"Léo", "a/soir", "+6 min", 40, 0, {{"a", "Ranger", true, false}, {"douche", "Douche", false, true}}, 0},
+                       {"Mia", "b/soir", "+2 min", 10, 0, {{"dents", "Dents", false, true}}, 0}};
+  hpDashDraw(d); save("accueil-pose-douche");
+  const std::string bath = hpDashSignature(d);
+  assert(bath != calm);
+  d.routine.columns[0].steps = {{"a", "Ranger", true, false}, {"dents", "Dents", false, true}};
+  hpDashDraw(d); save("accueil-pose-dents");
+  assert(hpDashSignature(d) != bath);
+  d.routine.columns[0].steps = {{"a", "Chaussures", false, true}};  // étape sans pose : la mascotte habituelle
+  assert(hpDashSignature(d) != bath);
+  hpDashDraw(d); save("accueil-sans-pose");
+  d.routine.columns[0].steps = {{"douche", "Douche", false, true}};
+  d.routine.columns[0].tone = 2;  // en retard : pas de pose
+  const std::string late = hpDashSignature(d);
+  hpDashDraw(d); save("accueil-retard");
+  d.routine.columns[0].tone = 0;
+  assert(hpDashSignature(d) != late);
+  d.live = false; d.routine.columns.clear();
   HpDash empty;
   hpDashDraw(empty); save("accueil-sans-heure");
 
@@ -340,7 +362,7 @@ static void testDash() {
   d = HpDash();
   d.minute = 21 * 60 + 30; d.day = 1; d.month = 12; d.weekday = 2; d.agenda = {today, tomorrow};
   d.bins = BINS_DUE; d.binsWhen = "Ce soir"; d.binsNames = "Tri";
-  hpDashDraw(d); save("nuit-accueil");
+  hpDashDraw(d); save("nuit-accueil");  // la mascotte dort
   d.tab = dash::ROUTINE; d.live = true; d.routine.title = "Soir · Au lit 22:00";
   d.routine.columns = {{"Léo", "a/s", "+6 min", 40, 0, {{"a", "Ranger", true, false}, {"b", "Douche", false, true}}, 0},
                        {"Mia", "b/s", "-3 min", -20, 1, {{"a", "Ranger", false, true}}, 0}};
