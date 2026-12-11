@@ -1,18 +1,30 @@
-// Thème de l'interface : mascottes et couleurs principales, au choix sur chaque appareil.
-// Le choix reste sur l'appareil (il n'est ni synchronisé ni dans la sauvegarde). Les couleurs sont dans styles.css.
+// Apparence de l'interface : mascottes et couleurs principales, deux choix indépendants sur chaque appareil.
+// Les choix restent sur l'appareil (ni synchronisés ni dans la sauvegarde). Les couleurs sont dans styles.css.
 import { write } from "./store.js";
 
-const KEY = "home.theme.v1";
+const KEY = "home.theme.v1", PALETTE_KEY = "home.palette.v1";
 export const DEFAULT_THEME = "kids";
 export const THEMES = {
-  kids: { label: "Kids", hint: "Les Tatras, le renard et la hase enfants", bar: "#243b35" },
-  friends: { label: "Friends", hint: "Le renard et la hase, plus grands", bar: "#1c2a5c" },
-  "sk-fr": { label: "Roadtrip", hint: "Gab, Andrea et les enfants en voiture", bar: "#4a2630" },
+  kids: { label: "Kids", hint: "Les Tatras, le renard et la hase enfants" },
+  friends: { label: "Friends", hint: "Le renard et la hase, plus grands" },
+  "sk-fr": { label: "Roadtrip", hint: "Gab, Andrea et les enfants en voiture" },
 };
+// Couleurs : `bar` est la couleur de la barre du navigateur (--ink de la palette, voir styles.css).
+export const DEFAULT_PALETTE = "vert";
+export const PALETTES = {
+  vert: { label: "Vert", bar: "#243b35", dot: "#315d4a" },
+  bleu: { label: "Bleu", bar: "#1c2a5c", dot: "#2d4aa8" },
+  bordeaux: { label: "Bordeaux", bar: "#4a2630", dot: "#a23b3b" },
+  violet: { label: "Violet", bar: "#2c213b", dot: "#4b346a" },
+  turquoise: { label: "Turquoise", bar: "#21393b", dot: "#34656a" },
+  rose: { label: "Rose", bar: "#3b212c", dot: "#6a344b" },
+};
+// Avant le choix séparé des couleurs, chaque série avait les siennes : on les garde pour les appareils déjà réglés.
+const LEGACY_PALETTE = { kids: "vert", friends: "bleu", "sk-fr": "bordeaux" };
 export const MOODS = ["content", "bravo", "think", "comfort"];
 export const WHO = ["fox", "rabbit"];
 
-let current = DEFAULT_THEME;
+let current = DEFAULT_THEME, currentPal = DEFAULT_PALETTE;
 
 export function loadTheme() {
   try {
@@ -20,19 +32,34 @@ export function loadTheme() {
     return THEMES[id] ? id : DEFAULT_THEME;
   } catch { return DEFAULT_THEME; }
 }
+export function loadPalette() {
+  try {
+    const id = JSON.parse(localStorage.getItem(PALETTE_KEY));
+    if (PALETTES[id]) return id;
+  } catch { /* pas encore choisie */ }
+  return LEGACY_PALETTE[loadTheme()] || DEFAULT_PALETTE;
+}
 export const currentTheme = () => current;
+export const currentPalette = () => currentPal;
 export const mascotUrl = (name, theme = current) => `./mascots/${theme}/${name}.webp`;
 // Tous les fichiers d'image des thèmes (pour le cache hors-ligne).
 export const allMascotFiles = () => Object.keys(THEMES).flatMap((t) => [...WHO.flatMap((who) => MOODS.map((m) => `${who}-${m}`)), "duo-walk"].map((n) => mascotUrl(n, t)));
 
-// Applique le thème : attribut sur la page, barre du navigateur et images fixes du HTML.
+// Applique les mascottes : attribut sur la page et images fixes du HTML. Les couleurs ne changent pas.
 export function applyTheme(id, { save = false } = {}) {
   current = THEMES[id] ? id : DEFAULT_THEME;
   document.documentElement.dataset.theme = current;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEMES[current].bar);
   for (const img of document.querySelectorAll("img[data-mascot]")) img.src = mascotUrl(img.dataset.mascot);
   if (save) write(KEY, current);
   return current;
+}
+// Applique les couleurs : attribut sur la page et barre du navigateur. Les mascottes ne changent pas.
+export function applyPalette(id, { save = false } = {}) {
+  currentPal = PALETTES[id] ? id : DEFAULT_PALETTE;
+  document.documentElement.dataset.palette = currentPal;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PALETTES[currentPal].bar);
+  if (save) write(PALETTE_KEY, currentPal);
+  return currentPal;
 }
 
 // Affiche une image de mascotte ; si cette pose n'existe pas encore (hors-ligne ou pas dessinée), reprend `fallback`.

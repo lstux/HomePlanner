@@ -1,7 +1,10 @@
-/* Thèmes : couleurs principales (le thème par défaut est « kids ») ; voir theme.js. */
-:root, :root[data-theme=kids] { --ink: #243b35; --primary: #315d4a; --primary-alt: #2f6b52; --accent: #f28c28; --accent-soft: #fff3d6; --soft: #dcefdc; --soft-2: #e8f3e6; --soft-3: #e4ebe2; --brand: #d9e6d4; --line: #e0e7de; --bg: #f3f5ef; }
-:root[data-theme=friends] { --ink: #1c2a5c; --primary: #2d4aa8; --primary-alt: #2d4aa8; --accent: #f28c28; --accent-soft: #fff3d6; --soft: #dfe6fb; --soft-2: #e8edfc; --soft-3: #e1e6f6; --brand: #d6def7; --line: #dde2f1; --bg: #f2f4fa; }
-:root[data-theme=sk-fr] { --ink: #4a2630; --primary: #a23b3b; --primary-alt: #a23b3b; --accent: #e7a812; --accent-soft: #fff0c9; --soft: #f9e0dc; --soft-2: #fbebe8; --soft-3: #f1e3e0; --brand: #f1d4cf; --line: #ecdcd8; --bg: #faf4f1; }
+/* Couleurs principales, au choix sur chaque appareil (indépendamment des mascottes) ; la palette par défaut est « vert ». Voir theme.js. */
+:root, :root[data-palette=vert] { --ink: #243b35; --primary: #315d4a; --primary-alt: #2f6b52; --accent: #f28c28; --accent-soft: #fff3d6; --soft: #dcefdc; --soft-2: #e8f3e6; --soft-3: #e4ebe2; --brand: #d9e6d4; --line: #e0e7de; --bg: #f3f5ef; }
+:root[data-palette=bleu] { --ink: #1c2a5c; --primary: #2d4aa8; --primary-alt: #2d4aa8; --accent: #f28c28; --accent-soft: #fff3d6; --soft: #dfe6fb; --soft-2: #e8edfc; --soft-3: #e1e6f6; --brand: #d6def7; --line: #dde2f1; --bg: #f2f4fa; }
+:root[data-palette=bordeaux] { --ink: #4a2630; --primary: #a23b3b; --primary-alt: #a23b3b; --accent: #e7a812; --accent-soft: #fff0c9; --soft: #f9e0dc; --soft-2: #fbebe8; --soft-3: #f1e3e0; --brand: #f1d4cf; --line: #ecdcd8; --bg: #faf4f1; }
+:root[data-palette=violet] { --ink: #2c213b; --primary: #4b346a; --primary-alt: #4b346a; --accent: #f28c28; --accent-soft: #fff3d6; --soft: #e4daf1; --soft-2: #ece5f5; --soft-3: #e4dfec; --brand: #dcd1eb; --line: #e2dee8; --bg: #f4f2f8; }
+:root[data-palette=turquoise] { --ink: #21393b; --primary: #34656a; --primary-alt: #34656a; --accent: #f28c28; --accent-soft: #fff3d6; --soft: #daeff1; --soft-2: #e5f4f5; --soft-3: #dfebec; --brand: #d1e9eb; --line: #dee7e8; --bg: #f2f7f8; }
+:root[data-palette=rose] { --ink: #3b212c; --primary: #6a344b; --primary-alt: #6a344b; --accent: #f28c28; --accent-soft: #fff3d6; --soft: #f1dae4; --soft-2: #f5e5ec; --soft-3: #ecdfe4; --brand: #ebd1dc; --line: #e8dee2; --bg: #f8f2f4; }
 :root { font-family: ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif; color: #20312d; background: var(--bg); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -339,10 +342,14 @@ form.panel .row { flex-wrap: wrap; }
 .device-buttons .button { padding: 6px 12px; font-size: 14px; min-height: 0; }
 
 .theme-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 14px; }
-.theme-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px 8px; background: #fff; border: 2px solid var(--line); border-top: 6px solid var(--swatch); border-radius: 16px; text-align: center; }
+.theme-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px 8px; background: #fff; border: 2px solid var(--line); border-radius: 16px; text-align: center; }
 .theme-card img { width: 72px; height: 72px; object-fit: contain; }
 .theme-card small { font-size: 11px; color: #5f726a; line-height: 1.25; }
-.theme-card[aria-pressed=true] { border-color: var(--primary); border-top-color: var(--swatch); box-shadow: 0 0 0 2px var(--primary); }
+.theme-card[aria-pressed=true] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+.palette-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 14px; }
+.palette-chip { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #fff; border: 2px solid var(--line); border-radius: 14px; font: inherit; color: var(--ink); text-align: left; }
+.palette-dot { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--dot); }
+.palette-chip[aria-pressed=true] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
 
 /* Météo détaillée : chiffres du moment, 24 heures, 7 jours dépliables. */
 .weather-now .big { display: block; line-height: 1.1; }
@@ -385,3 +392,4 @@ form.panel .row { flex-wrap: wrap; }
 .day-detail { padding: 0 12px 12px; }
 .day-summary { margin: 0 0 8px; font-size: 14px; color: #3d4f49; }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
+.panel h4 { margin: 10px 0 0; font-size: 13px; color: var(--primary); text-transform: uppercase; letter-spacing: .04em; }
