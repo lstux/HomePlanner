@@ -6,6 +6,9 @@
 #include <algorithm>
 #include "screen_common.h"
 #include "screen_dash.h"
+#if LCD_W >= 400
+#include "images_wide.h"
+#endif
 
 namespace {
 
@@ -25,7 +28,50 @@ const Palette NIGHT_COLORS = {RGB(32, 43, 79), RGB(48, 61, 104), RGB(240, 236, 2
                               RGB(255, 255, 255), RGB(112, 228, 152), RGB(40, 82, 86), RGB(255, 216, 96), RGB(92, 76, 52),
                               RGB(255, 148, 116), RGB(76, 90, 138), RGB(255, 168, 80)};
 const Palette* P = &DAY_COLORS;
+Palette live;           // palette du moment : celle du jour ou de la nuit, avec un fond qui suit l'heure et le ciel
+bool nightNow = false;  // la palette de nuit est active
 const uint16_t INK = RGB(36, 59, 53);  // texte sur les couleurs pastel de l'agenda
+
+
+// ---------- Fond qui suit l'heure et le ciel ----------
+struct Rgb {
+  int r, g, b;
+};
+Rgb mixRgb(Rgb a, Rgb b, int percent) {  // percent % de b
+  return {a.r + (b.r - a.r) * percent / 100, a.g + (b.g - a.g) * percent / 100, a.b + (b.b - a.b) * percent / 100};
+}
+// Couleur du fond pour cette minute (0 = minuit) : le jour va de l'aurore pêche au crépuscule rose en passant par un ciel clair,
+// la nuit d'un indigo profond à l'aube violette ; la palette de nuit s'applique de 20 h à 7 h (gfx.h).
+Rgb timeTint(int minute) {
+  struct Key {
+    int minute;
+    Rgb color;
+  };
+  static const Key day[] = {{7 * 60, {250, 233, 221}}, {9 * 60, {240, 246, 236}}, {12 * 60, {226, 240, 250}},
+                            {16 * 60, {244, 240, 226}}, {19 * 60, {250, 226, 212}}, {HP_NIGHT_FROM, {248, 214, 204}}};
+  static const Key night[] = {{HP_NIGHT_FROM, {58, 52, 100}}, {22 * 60, {36, 44, 84}}, {24 * 60, {24, 32, 66}},
+                              {24 * 60 + 4 * 60, {30, 38, 78}}, {24 * 60 + HP_NIGHT_TO, {74, 62, 104}}};
+  const bool isNight = hpIsNight(minute);
+  const Key* keys = isNight ? night : day;
+  const size_t count = isNight ? sizeof(night) / sizeof(night[0]) : sizeof(day) / sizeof(day[0]);
+  const int at = isNight && minute < HP_NIGHT_TO ? minute + 24 * 60 : minute;
+  if (at <= keys[0].minute) return keys[0].color;
+  for (size_t i = 1; i < count; ++i)
+    if (at <= keys[i].minute) return mixRgb(keys[i - 1].color, keys[i].color, (at - keys[i - 1].minute) * 100 / (keys[i].minute - keys[i - 1].minute));
+  return keys[count - 1].color;
+}
+// Le ciel ternit le fond : gris bleuté sous la pluie, sombre pendant l'orage, blanc bleuté pour la neige.
+uint16_t liveBackground(int minute, bool skyKnown, hpui::Sky sky) {
+  const Rgb base = minute < 0 ? Rgb{243, 245, 239} : timeTint(minute);
+  if (!skyKnown) return RGB(base.r, base.g, base.b);
+  static const int weight[] = {0, 20, 45, 55, 60, 50, 70};
+  static const Rgb dayTone[] = {{255, 255, 255}, {236, 240, 244}, {218, 224, 230}, {222, 224, 226}, {196, 210, 226}, {238, 243, 250}, {188, 188, 208}};
+  static const Rgb nightTone[] = {{32, 43, 79}, {36, 46, 82}, {40, 48, 78}, {42, 48, 74}, {30, 46, 82}, {54, 64, 100}, {30, 30, 58}};
+  const Rgb mixed = mixRgb(base, (minute >= 0 && hpIsNight(minute) ? nightTone : dayTone)[sky], weight[sky]);
+  return RGB(mixed.r, mixed.g, mixed.b);
+}
+// Résumé du fond pour la signature : l'écran est redessiné quand il change (toutes les 10 minutes au plus).
+int backgroundKey(const HpDash& d) { return (d.minute < 0 ? -1 : d.minute / 10) * 8 + (d.weather.known ? static_cast<int>(d.weather.sky) : 7); }
 
 struct Zone {
   int x, y, w, h;
@@ -65,6 +111,8 @@ void card(int x, int y, int w, int h, uint16_t color) { drawRound(x, y, w, h, 9,
 // Liseré de couleur sur le bord gauche d'une carte : un repère de ce qu'elle montre.
 void accent(int x, int y, int h, uint16_t color) { drawRect(x, y + 7, X(4) > 3 ? X(4) : 3, h - 14, color); }
 uint16_t skyTint(hpui::Sky sky);
+uint16_t rainColor();
+const char* skyWord(hpui::Sky sky);
 uint16_t rgb(uint32_t c) { return RGB((c >> 16) & 255, (c >> 8) & 255, c & 255); }
 // Case à cocher : bord vert, coche quand c'est fait. Dessinée pour 22 pixels, étirée à BOX.
 int boxed(int v) { return v * BOX / 22; }
@@ -177,6 +225,142 @@ const HpImage& homePoseImage(bool rabbit, hpui::Pose pose, bool big) {
   return *pictures[rabbit][big][pose - 1];
 }
 
+
+#if LCD_W >= 400
+const HpImage& sky64(hpui::Sky sky) {
+  static const HpImage* const pictures[] = {&img_sky64_sun, &img_sky64_partly, &img_sky64_cloud, &img_sky64_fog,
+                                            &img_sky64_rain, &img_sky64_snow, &img_sky64_storm};
+  return *pictures[sky];
+}
+// Une carte du bas : icône, titre et détail.
+void summaryCard(int x, int y, int w, int h, uint16_t bg, uint16_t edge, const HpImage* icon, uint16_t iconColor, const std::string& title,
+                 const std::string& detail, uint16_t detailColor) {
+  card(x, y, w, h, bg);
+  accent(x, y, h, edge);
+  if (icon) drawMask(x + 12, y + (h - 20) / 2, *icon, iconColor, bg);
+  const int tx = x + 38, tw = w - 44;
+  const HpFont& titleFont = textWidth(title.c_str(), F_SMALL) > tw ? F_TINY : F_SMALL;
+  if (detail.empty()) {
+    textLeft(tx, y + (h - titleFont.height) / 2, tw, title, titleFont, P->text, bg);
+  } else {
+    textLeft(tx, y + 3 + (F_SMALL.height - titleFont.height) / 2, tw, title, titleFont, P->text, bg);
+    textLeft(tx, y + 3 + F_SMALL.height, tw, detail, F_TINY, detailColor, bg);
+  }
+}
+std::string openNames(const std::vector<dash::Item>& list, size_t& open) {
+  std::string names;
+  open = 0;
+  for (const dash::Item& i : list)
+    if (!i.done) {
+      ++open;
+      names += (names.empty() ? "" : ", ") + i.name;
+    }
+  return names;
+}
+// Partie droite de l'accueil de l'ONX3248G035, dessinée en 480x320 (et non agrandie depuis 320x240) : météo du moment avec
+// grande icône, demain ou la maison, agenda, puis deux cartes (poubelles ou courses, et à faire).
+void homeRightWide(const HpDash& d) {
+  const int x = X(120), w = LCD_W - x - 8;
+  // Météo.
+  const int top = 6, h = 88;
+  card(x, top, w, h, P->card);
+  if (d.weather.known) {
+    const hpui::Sky sky = d.outlook.known ? d.outlook.sky : d.weather.sky;
+    accent(x, top, h, skyTint(sky));
+    const int cx = x + 48, cy = top + h / 2;
+    drawDisc(HpDisc{cx, cy, 37, skyTint(sky), P->card});
+    drawImage(cx - 32, cy - 32, sky64(sky), HpDisc{0, 0, 0, skyTint(sky), skyTint(sky)});
+    const int tx = cx + 44;
+    char text[32];
+    snprintf(text, sizeof(text), "%d°", d.outlook.known ? d.outlook.temp : d.weather.tmax);
+    drawTextIn(tx, textWidth(text, F_LARGE) + 2, top + 6, text, F_LARGE, P->text, P->card);
+    const int px = x + w - 100, info = px - 6 - tx;
+    snprintf(text, sizeof(text), "%d° / %d°", d.weather.tmin, d.weather.tmax);
+    textLeft(tx, top + 6 + F_LARGE.height, info, text, F_SMALL, P->text, P->card);
+    const int pop = d.outlook.known && !d.outlook.days.empty() ? d.outlook.days[0].pop : -1;
+    if (pop >= 30) {
+      snprintf(text, sizeof(text), "Pluie %d %%", pop);
+      textLeft(tx, top + 6 + F_LARGE.height + F_SMALL.height, info, text, F_TINY, rainColor(), P->card);
+    } else {
+      textLeft(tx, top + 6 + F_LARGE.height + F_SMALL.height, info, skyWord(sky), F_TINY, P->muted, P->card);
+    }
+    // À droite : la maison si un capteur la mesure, sinon demain.
+    drawRect(px - 6, top + 12, 1, h - 24, P->track);
+    if (d.env.known) {
+      textLeft(px, top + 8, 100, "Maison", F_TINY, P->muted, P->card);
+      const HpEnv temperatureOnly = {true, d.env.tenths, -1, -1};
+      envText(temperatureOnly, false, text, sizeof(text));
+      textLeft(px, top + 8 + F_TINY.height, 96, text, F_SMALL, P->text, P->card);
+      text[0] = 0;
+      if (d.env.humidity >= 0) snprintf(text, sizeof(text), "Humidité %d %%", d.env.humidity);
+      textLeft(px, top + 8 + F_TINY.height + F_SMALL.height, 98, text, F_TINY, P->muted, P->card);
+    } else if (d.weather.next) {
+      textLeft(px, top + 8, 100, "Demain", F_TINY, P->muted, P->card);
+      drawImage(px, top + 8 + F_TINY.height, *miniSky(d.weather.next_sky), HpDisc{0, 0, 0, P->card, P->card});
+      snprintf(text, sizeof(text), "%d°/%d°", d.weather.next_tmin, d.weather.next_tmax);
+      textLeft(px + 38, top + 8 + F_TINY.height + 6, 58, text, F_TINY, P->text, P->card);
+    }
+    zone(x, top, w, h, ACT_TAB, dash::WEATHER);
+  } else {
+    if (d.env.known) {
+      char text[40];
+      envText(d.env, true, text, sizeof(text));
+      textLeft(x + 14, top + 8, w - 28, "Maison", F_TINY, P->muted, P->card);
+      textLeft(x + 14, top + 8 + F_TINY.height, w - 28, text, F_MEDIUM, P->text, P->card);
+      zone(x, top, w, h, ACT_TAB, dash::WEATHER);
+    } else {
+      textMid(x, top + (h - F_SMALL.height) / 2, w, "Météo indisponible", F_SMALL, P->muted, P->card);
+    }
+  }
+
+  // Agenda.
+  const int ay = top + h + 6, ah = 102;
+  card(x, ay, w, ah, P->card);
+  accent(x, ay, ah, P->next);
+  const int rowH = F_SMALL.height + 2, limit = ay + ah - 4;
+  int y = ay + 4;
+  for (const dash::Day& day : d.agenda) {
+    if (y + F_TINY.height + rowH > limit) break;
+    textLeft(x + 14, y, w - 28, day.label, F_TINY, P->muted, P->card);
+    y += F_TINY.height;
+    for (const dash::Event& e : day.events) {
+      if (y + rowH > limit) break;
+      drawRound(x + 12, y, w - 22, rowH, 6, rgb(e.color), P->card);
+      textLeft(x + 18, y + 1, w - 34, e.when.empty() ? e.title : e.when + "  " + e.title, F_SMALL, INK, rgb(e.color));
+      y += rowH + 2;
+    }
+  }
+  if (d.agenda.empty()) textMid(x, ay + (ah - F_SMALL.height) / 2, w, "Rien de prévu", F_SMALL, P->muted, P->card);
+  zone(x, ay, w, ah, ACT_TAB, dash::AGENDA);
+
+  // Du bas : poubelles ou courses, puis les tâches.
+  const int by = ay + ah + 6, bh = TABS_Y - by - 4, half = (w - 6) / 2;
+  if (d.bins != BINS_NONE) {
+    const bool done = d.bins == BINS_DONE;
+    const uint16_t bg = done ? P->goodBg : P->warnBg, color = done ? P->good : P->warn;
+    card(x, by, half, bh, bg);
+    accent(x, by, bh, color);
+    drawBin(x + 14, by + (bh - 24) / 2, color, bg);
+    textLeft(x + 44, by + 3, half - 50, done ? "Sorties" : d.binsWhen, F_SMALL, P->text, bg);
+    textLeft(x + 44, by + 3 + F_SMALL.height, half - 50, done ? "Toucher : annuler" : d.binsNames, F_TINY, color, bg);
+    zone(x - 2, by - 2, half + 4, bh + 4, ACT_BINS);
+  } else {
+    size_t open;
+    const std::string names = openNames(d.shopping, open);
+    char title[32];
+    snprintf(title, sizeof(title), open ? (open > 1 ? "%u articles" : "%u article") : "Courses : rien", static_cast<unsigned>(open));
+    summaryCard(x, by, half, bh, P->card, P->good, &img_tab_cart, P->good, title, names, P->muted);
+    zone(x, by, half, bh, ACT_TAB, dash::SHOPPING);
+  }
+  size_t open;
+  const std::string names = openNames(d.todo, open);
+  char title[32];
+  snprintf(title, sizeof(title), open ? (open > 1 ? "%u à faire" : "%u à faire") : "Rien à faire", static_cast<unsigned>(open));
+  summaryCard(x + half + 6, by, half, bh, P->card, P->next, &img_tab_todo, P->next, title, names, P->muted);
+  zone(x + half + 6, by, half, bh, ACT_TAB, dash::TODO);
+}
+#endif
+
 void home(const HpDash& d) {
   // Colonne de gauche : l'heure, la date et la mascotte du moment.
   const bool night = isNight(d);
@@ -205,6 +389,10 @@ void home(const HpDash& d) {
   }
   const char* hello = d.minute < 0 ? "Bonjour !" : night ? "Bonne nuit" : d.minute < 11 * 60 ? "Bonjour !" : afternoon ? "Bel après-midi !" : "Bonne soirée !";
   textMid(0, helloY, column, hello, F_TINY, P->text, P->bg);
+#if LCD_W >= 400
+  homeRightWide(d);
+  return;
+#endif
 
   // Météo d'aujourd'hui et de demain.
   const int right = X(120), cardW = X(196);
@@ -477,9 +665,9 @@ uint16_t skyTint(hpui::Sky sky) {
                                  RGB(190, 214, 244), RGB(228, 238, 250), RGB(214, 200, 236)};
   static const uint16_t night[] = {RGB(96, 92, 120), RGB(84, 92, 128), RGB(70, 84, 124), RGB(72, 86, 124),
                                    RGB(62, 92, 150), RGB(86, 104, 150), RGB(86, 74, 140)};
-  return (P == &NIGHT_COLORS ? night : day)[sky];
+  return (nightNow ? night : day)[sky];
 }
-uint16_t rainColor() { return P == &NIGHT_COLORS ? RGB(130, 178, 255) : RGB(48, 110, 196); }
+uint16_t rainColor() { return nightNow ? RGB(130, 178, 255) : RGB(48, 110, 196); }
 // Barre de probabilité de pluie sous une colonne, puis le pourcentage.
 void rainBar(int x, int y, int w, int pop, uint16_t bg, bool percent = true) {
   if (pop < 0) return;
@@ -624,6 +812,7 @@ std::string hpDashSignature(const HpDash& d) {
   const auto word = [&](const std::string& value) { s += value + "\x1f"; };
   number(d.tab);
   number(d.page);
+  number(backgroundKey(d));
   number(d.bins);
   if (d.bins != BINS_NONE) word(d.binsWhen + d.binsNames);
   const auto agendaDays = [&] {
@@ -669,6 +858,8 @@ std::string hpDashSignature(const HpDash& d) {
       forecast();
       agendaDays();
       items(d.shopping);
+      items(d.todo);
+      if (d.outlook.known) for (int v : {d.outlook.temp, static_cast<int>(d.outlook.sky), d.outlook.days.empty() ? -1 : d.outlook.days[0].pop}) number(v);
       break;
     case dash::AGENDA: agendaDays(); break;
     case dash::ROUTINE:
@@ -697,7 +888,10 @@ std::string hpDashSignature(const HpDash& d) {
 }
 
 size_t hpDashDraw(const HpDash& d) {
-  P = hpIsNight(d.minute) ? &NIGHT_COLORS : &DAY_COLORS;
+  nightNow = hpIsNight(d.minute);
+  live = nightNow ? NIGHT_COLORS : DAY_COLORS;
+  live.bg = liveBackground(d.minute, d.weather.known, d.weather.sky);
+  P = &live;
   zones.clear();
   drawRect(0, 0, LCD_W, TABS_Y, P->bg);
   size_t page = 0;

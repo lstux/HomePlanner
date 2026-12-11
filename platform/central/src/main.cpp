@@ -209,7 +209,7 @@ void drawScreen(){
     const hpui::Forecast& sky=hpWeather();char date[12]="";if(timeKnown)strftime(date,sizeof(date),"%Y-%m-%d",&t);
     board.tab=nav.tab;board.page=nav.page;board.minute=minute;board.day=t.tm_mday;board.month=t.tm_mon+1;board.weekday=t.tm_wday;
     board.weather=sky;board.weather.known=timeKnown&&sky.known&&sky.date==date;
-    if(nav.tab==dash::WEATHER){board.outlook=hpOutlook();board.outlook.known=board.outlook.known&&board.weather.known;}else board.outlook=hpui::Outlook();board.live=!views.empty();board.satellite=hpIsSatellite();
+    if(nav.tab==dash::WEATHER||nav.tab==dash::HOME){board.outlook=hpOutlook();board.outlook.known=board.outlook.known&&board.weather.known;}else board.outlook=hpui::Outlook();board.live=!views.empty();board.satellite=hpIsSatellite();
 #if HP_HAS_ENV
     board.env=HpEnv();
     if(envReading.ok){board.env.known=true;board.env.tenths=static_cast<int>(lroundf(envReading.temperature*10));if(envReading.humidity>=0)board.env.humidity=static_cast<int>(lroundf(envReading.humidity));if(envReading.pressure>=0)board.env.pressure=static_cast<int>(lroundf(envReading.pressure));}
