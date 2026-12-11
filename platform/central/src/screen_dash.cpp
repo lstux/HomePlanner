@@ -463,7 +463,52 @@ void home(const HpDash& d) {
   }
 }
 
+#if LCD_W >= 400
+// 480x320 : le jour à gauche (une seule fois par groupe), les rendez-vous à droite avec l'heure en premier.
+size_t agendaWide(const HpDash& d) {
+  struct Row {
+    const dash::Day* day;
+    const dash::Event* event;
+    bool label;  // première ligne du jour sur la page
+  };
+  const int rowH = F_SMALL.height + 8, step = rowH + 4;
+  const int labelW = 104, cardX = 6 + labelW + 6, cardW = LCD_W - cardX - 6;
+  std::vector<Row> all;
+  for (const dash::Day& day : d.agenda)
+    for (const dash::Event& e : day.events) all.push_back({&day, &e, false});
+  if (all.empty()) {
+    drawImage((LCD_W - 96) / 2, 40, img_fox_small, HpDisc{0, 0, 0, P->bg, P->bg});
+    textMid(0, 160, LCD_W, "Rien de prévu ces jours-ci", F_SMALL, P->muted, P->bg);
+    return 0;
+  }
+  const size_t fit = std::max(1, (TABS_Y - 6) / step), perPage = all.size() > fit ? std::max(1, (PAGER_Y - 7) / step) : fit;
+  const size_t pages = (all.size() + perPage - 1) / perPage, page = std::min(d.page, pages - 1);
+  int y = 4;
+  const dash::Day* last = nullptr;
+  for (size_t i = page * perPage; i < all.size() && i < (page + 1) * perPage; ++i) {
+    const Row& row = all[i];
+    const uint16_t color = rgb(row.event->color);
+    if (row.day != last) {
+      const bool today = row.day->label == "Aujourd'hui";
+      textLeft(8, y + (rowH - F_TINY.height) / 2, labelW - 4, row.day->label, F_TINY, today ? P->text : P->muted, P->bg);
+      last = row.day;
+    }
+    drawRound(cardX, y, cardW, rowH, 8, color, P->bg);
+    const int timeW = 62;
+    if (!row.event->when.empty()) textLeft(cardX + 8, y + 4, timeW, row.event->when, F_SMALL, INK, color);
+    const int skip = row.event->when.empty() ? 0 : timeW;
+    textLeft(cardX + 8 + skip, y + 4, cardW - skip - 14, row.event->title, F_SMALL, INK, color);
+    y += step;
+  }
+  pager(page, pages);
+  return page;
+}
+#endif
+
 size_t agenda(const HpDash& d) {
+#if LCD_W >= 400
+  return agendaWide(d);
+#endif
   struct Row {
     const dash::Day* day;
     const dash::Event* event;  // nul : titre du jour
@@ -544,7 +589,8 @@ size_t routine(const HpDash& d) {
   const size_t shown = std::min<size_t>(2, columns.size() - page * 2);
   const int width = columns.size() == 1 ? X(308) : X(151);
   const int gaugeY = top + F_SMALL.height + 2, firstRow = gaugeY + 10;
-  const int rowStep = WIDE ? (TABS_Y - firstRow - 2) / 3 : 47, rowH = rowStep - 3;
+  const int stepsShown = WIDE ? 4 : 3;  // 480x320 : une étape de plus par enfant
+  const int rowStep = WIDE ? (TABS_Y - firstRow - 2) / stepsShown : 47, rowH = rowStep - 3;
   for (size_t k = 0; k < shown; ++k) {
     const size_t index = page * 2 + k;
     const dash::Column& c = columns[index];
@@ -561,7 +607,7 @@ size_t routine(const HpDash& d) {
       drawRect(middle - 1, gaugeY - 2, 2, 10, P->text);
     }
     int y = firstRow;
-    for (size_t i = c.first; i < c.steps.size() && i < c.first + 3; ++i) {
+    for (size_t i = c.first; i < c.steps.size() && i < c.first + static_cast<size_t>(stepsShown); ++i) {
       const dash::Step& s = c.steps[i];
       const uint16_t bg = s.done ? P->goodBg : P->card;
       if (s.next) {
@@ -586,22 +632,26 @@ size_t itemList(const HpDash& d, const std::vector<dash::Item>& list, const char
     textMid(0, Y(140), LCD_W, empty, F_SMALL, P->muted, P->bg);
     return 0;
   }
-  const size_t full = 4 * cols;
+  // 480x320 : cartes plus hautes, cinq rangées (quatre avec les pages) ; sinon quatre (ou trois).
+  const int fullRows = WIDE ? (TABS_Y - 4) / 46 : 4, pagedRows = WIDE ? (PAGER_Y - 6) / 46 : 3;
+  const size_t full = static_cast<size_t>(fullRows * cols);
   const bool paged = list.size() > full;
-  const size_t per = paged ? 3 * cols : full, pages = (list.size() + per - 1) / per, page = std::min(d.page, pages - 1);
-  const int rows = paged ? 3 : 4, space = paged ? PAGER_Y - 2 : TABS_Y;
-  const int height = (space - 4) / rows - 4;
-  const int cardW = cols == 2 ? X(151) : LCD_W - 2 * X(6);
+  const size_t per = paged ? static_cast<size_t>(pagedRows * cols) : full, pages = (list.size() + per - 1) / per, page = std::min(d.page, pages - 1);
+  const int rows = paged ? pagedRows : fullRows, space = paged ? PAGER_Y - 2 : TABS_Y;
+  const int height = WIDE ? 42 : (space - 4) / rows - 4;
+  const int gap = WIDE ? 6 : X(157) - X(151);
+  const int cardW = cols == 1 ? LCD_W - 2 * X(6) : (LCD_W - 2 * X(6) - (cols - 1) * gap) / cols;
+  const int ystep = WIDE ? 46 : height + 4;
   for (size_t k = 0; k < per && page * per + k < list.size(); ++k) {
     const size_t index = page * per + k;
     const dash::Item& item = list[index];
-    const int x = X(6) + static_cast<int>(k % cols) * X(157), y = 4 + static_cast<int>(k / cols) * (height + 4);
+    const int x = X(6) + static_cast<int>(k % cols) * (cardW + gap), y = 4 + static_cast<int>(k / cols) * ystep;
     const uint16_t bg = item.done ? P->goodBg : P->card;
     card(x, y, cardW, height, bg);
     accent(x, y, height, item.done ? P->good : P->next);
     box(x + X(7), y + (height - BOX) / 2, item.done, bg);
     textLeft(x + BOX_TEXT, y + (height - F_SMALL.height) / 2, cardW - BOX_TEXT - 5, item.name, F_SMALL, item.done ? P->muted : P->text, bg);
-    zone(x, y, cardW + X(3), height + 3, ACT_ITEM, static_cast<int>(index));
+    zone(x, y, cardW + 3, height + 3, ACT_ITEM, static_cast<int>(index));
   }
   pager(page, pages);
   return page;
@@ -689,7 +739,7 @@ std::string tenthsText(int tenths) {  // « 3,2 »
   return text;
 }
 
-void weatherNow(const HpDash& d, int bottom) {
+[[maybe_unused]] void weatherNow(const HpDash& d, int bottom) {
   const hpui::Outlook& o = d.outlook;
   const int x = X(6), w = LCD_W - 2 * X(6), top = 4, h = Y(62);
   card(x, top, w, h, P->card);
@@ -735,7 +785,7 @@ void weatherNow(const HpDash& d, int bottom) {
   }
 }
 
-void weatherDays(const HpDash& d, int bottom) {
+[[maybe_unused]] void weatherDays(const HpDash& d, int bottom) {
   const hpui::Outlook& o = d.outlook;
   const int gap = X(4), x0 = X(6), cw = (LCD_W - 2 * x0 - 4 * gap) / 5, h = Y(100);
   static const char* const names[] = {"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."};
@@ -794,12 +844,119 @@ void weatherDays(const HpDash& d, int bottom) {
   }
 }
 
+#if LCD_W >= 400
+// 480x320, page 1 : le ciel en grand (icône 64) avec les mesures, puis huit créneaux de deux heures.
+void weatherNowWide(const HpDash& d, int bottom) {
+  const hpui::Outlook& o = d.outlook;
+  const int x = 6, w = LCD_W - 12, top = 4, h = 98;
+  card(x, top, w, h, P->card);
+  const int radius = 40, cx = x + 12 + radius, cy = top + h / 2;
+  drawDisc(HpDisc{cx, cy, radius, skyTint(o.sky), P->card});
+  drawImage(cx - 32, cy - 32, sky64(o.sky), HpDisc{0, 0, 0, skyTint(o.sky), skyTint(o.sky)});
+  const int tx = cx + radius + 14, tw = x + w - tx - 8;
+  char text[64];
+  snprintf(text, sizeof(text), "%d°", o.temp);
+  const int tempW = textWidth(text, F_DIGITS);
+  drawTextIn(tx, tempW + 2, top + 4, text, F_DIGITS, P->text, P->card);
+  textLeft(tx + tempW + 12, top + 4 + (F_DIGITS.height - F_SMALL.height) / 2, tw - tempW - 12, skyWord(o.sky), F_SMALL, P->muted, P->card);
+  int y = top + 4 + F_DIGITS.height + 1;
+  int n = snprintf(text, sizeof(text), "Ressenti %d°", o.feels);
+  if (o.humidity >= 0) snprintf(text + n, sizeof(text) - n, "   Humidité %d %%", o.humidity);
+  textLeft(tx, y, tw, text, F_TINY, P->text, P->card);
+  y += F_TINY.height;
+  n = 0;
+  text[0] = 0;
+  if (o.wind >= 0) n = snprintf(text, sizeof(text), "Vent %d km/h %s", o.wind, windName(o.direction));
+  if (o.pressure >= 0 && n >= 0 && static_cast<size_t>(n) < sizeof(text)) snprintf(text + n, sizeof(text) - n, "%s%d hPa", n ? "   " : "", o.pressure);
+  textLeft(tx, y, tw, text, F_TINY, P->muted, P->card);
+
+  const int top2 = top + h + 4, h2 = bottom - top2, cols = 8, cw = w / cols;
+  card(x, top2, w, h2, P->card);
+  for (int i = 0; i < cols && static_cast<size_t>(2 * i) < o.hours.size(); ++i) {
+    const hpui::HourFc& hr = o.hours[2 * i];
+    const int cx0 = x + i * cw;
+    char label[8];
+    snprintf(label, sizeof(label), "%dh", hr.hour);
+    int yy = top2 + 5;
+    textMid(cx0, yy, cw, label, F_TINY, P->muted, P->card);
+    yy += F_TINY.height + 2;
+    drawImage(cx0 + (cw - 32) / 2, yy, *miniSky(hr.sky), HpDisc{0, 0, 0, P->card, P->card});
+    yy += 36;
+    snprintf(label, sizeof(label), "%d°", hr.temp);
+    textMid(cx0, yy, cw, label, F_SMALL, P->text, P->card);
+    yy += F_SMALL.height + 4;
+    rainBar(cx0 + 7, yy, cw - 14, hr.pop, P->card);
+  }
+}
+
+// Page 2 : une ligne par jour (ciel, températures, pluie, vent), puis le détail d'aujourd'hui et la maison.
+void weatherDaysWide(const HpDash& d, int bottom) {
+  const hpui::Outlook& o = d.outlook;
+  static const char* const names[] = {"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."};
+  const int x = 6, w = LCD_W - 12, rowH = 32, step = 34;
+  int y = 4;
+  for (size_t i = 0; i < 5 && i < o.days.size(); ++i, y += step) {
+    const hpui::DayFc& day = o.days[i];
+    const uint16_t bg = i ? P->card : P->goodBg;
+    card(x, y, w, rowH, bg);
+    textLeft(x + 10, y + (rowH - F_SMALL.height) / 2, 64, i ? (day.weekday >= 0 ? names[day.weekday] : "") : "auj.", F_SMALL, P->text, bg);
+    drawImage(x + 78, y, *miniSky(day.sky), HpDisc{0, 0, 0, bg, bg});
+    char text[32];
+    snprintf(text, sizeof(text), "%d°", day.tmax);
+    textLeft(x + 120, y + (rowH - F_SMALL.height) / 2, 50, text, F_SMALL, P->text, bg);
+    snprintf(text, sizeof(text), "%d°", day.tmin);
+    textLeft(x + 172, y + (rowH - F_TINY.height) / 2, 44, text, F_TINY, P->muted, bg);
+    rainBar(x + 216, y + rowH / 2 - 3, 60, day.pop, bg, false);
+    text[0] = 0;
+    if (day.pop >= 0) snprintf(text, sizeof(text), "%d %%", day.pop);
+    if (day.rain_tenths > 0) {
+      const size_t n = strlen(text);
+      snprintf(text + n, sizeof(text) - n, "%s%smm", n ? " " : "", tenthsText(day.rain_tenths).c_str());
+    }
+    textLeft(x + 284, y + (rowH - F_TINY.height) / 2, 112, text, F_TINY, day.pop >= 30 ? rainColor() : P->muted, bg);
+    if (day.wind >= 0) {
+      snprintf(text, sizeof(text), "%d km/h", day.wind);
+      textLeft(x + 398, y + (rowH - F_TINY.height) / 2, 66, text, F_TINY, P->muted, bg);
+    }
+  }
+  const int top = y + 1;
+  card(x, top, w, bottom - top, P->card);
+  const hpui::DayFc empty;
+  const hpui::DayFc& t = o.days.empty() ? empty : o.days[0];
+  char a[24], b[24], text[96];
+  text[0] = 0;
+  if (t.sunrise >= 0 && t.sunset >= 0) {
+    clockText(a, sizeof(a), t.sunrise);
+    clockText(b, sizeof(b), t.sunset);
+    snprintf(text, sizeof(text), "Soleil %s - %s", a, b);
+  }
+  if (t.uv >= 0) {
+    const size_t n = strlen(text);
+    snprintf(text + n, sizeof(text) - n, "%sUV %d", n ? "    " : "", t.uv);
+  }
+  int ty = top + 3;
+  textLeft(x + 10, ty, w - 20, text, F_TINY, P->text, P->card);
+  ty += F_TINY.height;
+  if (d.env.known) {
+    char reading[40];
+    envText(d.env, true, reading, sizeof(reading));
+    snprintf(text, sizeof(text), "Maison  %s", reading);
+    textLeft(x + 10, ty, w - 20, text, F_TINY, P->muted, P->card);
+  }
+}
+#endif
+
 size_t weather(const HpDash& d) {
   if (!d.outlook.known || d.outlook.hours.empty() || d.outlook.days.empty()) return weatherBasic(d);
   const size_t page = std::min<size_t>(d.page, 1);
   const int bottom = PAGER_Y - 2;
+#if LCD_W >= 400
+  if (page == 0) weatherNowWide(d, bottom);
+  else weatherDaysWide(d, bottom);
+#else
   if (page == 0) weatherNow(d, bottom);
   else weatherDays(d, bottom);
+#endif
   pager(page, 2);
   return page;
 }
