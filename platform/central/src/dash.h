@@ -90,7 +90,7 @@ class Navigation {
   // routine : une routine est en cours ; elle s'affiche quand elle commence et revient après le délai sans toucher.
   // Sans routine, on revient à l'accueil après le même délai. Vrai si l'écran a changé.
   bool update(bool routine, uint32_t now, uint32_t delay_ms) {
-    const Tab rest = routine ? ROUTINE : HOME;
+    const Tab rest = HOME;  // pendant une routine, l'accueil montre l'étape à valider (l'onglet Routine reste la liste)
     const bool started = routine && !routine_, ended = !routine && routine_;
     routine_ = routine;
     const bool idle = now - touched_ >= delay_ms;

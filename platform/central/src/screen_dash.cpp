@@ -206,10 +206,9 @@ void indoorHalf(int x, const HpEnv& env) {
 // qu'il n'est pas en retard (comme la WebApp : seulement quand tout va bien), sinon celle qui dort la nuit.
 hpui::Pose homePose(const HpDash& d, bool night) {
   if (d.live && !d.routine.columns.empty()) {
-    const dash::Column& c = d.routine.columns[0];
-    if (c.tone != 2)
+    for (const dash::Column& c : d.routine.columns)
       for (const dash::Step& s : c.steps)
-        if (s.next) return hpui::poseOfStep(s.id);
+        if (s.next) return c.tone == 2 ? hpui::POSE_NONE : hpui::poseOfStep(s.id);
     return hpui::POSE_NONE;
   }
   return night ? hpui::POSE_SLEEP : hpui::POSE_NONE;
@@ -225,6 +224,43 @@ const HpImage& homePoseImage(bool rabbit, hpui::Pose pose, bool big) {
   return *pictures[rabbit][big][pose - 1];
 }
 
+// La routine en cours : la première étape à faire (un enfant à la fois) et un gros bouton pour la valider.
+bool activeStep(const HpDash& d, size_t& column, size_t& step) {
+  if (!d.live) return false;
+  for (size_t c = 0; c < d.routine.columns.size(); ++c)
+    for (size_t i = 0; i < d.routine.columns[c].steps.size(); ++i)
+      if (d.routine.columns[c].steps[i].next) {
+        column = c;
+        step = i;
+        return true;
+      }
+  return false;
+}
+bool routineCard(const HpDash& d, int x, int y, int w, int h) {
+  size_t ci = 0, si = 0;
+  if (!activeStep(d, ci, si)) return false;
+  const dash::Column& c = d.routine.columns[ci];
+  const dash::Step& st = c.steps[si];
+  const uint16_t tone = c.tone == 0 ? P->good : c.tone == 1 ? P->warn : P->late;
+  const bool more = d.routine.columns.size() > 1;
+  card(x, y, w, h, P->card);
+  accent(x, y, h, tone);
+  const int pad = X(14), head = F_SMALL.height + 6, label = F_MEDIUM.height + 4, link = more ? F_TINY.height + 4 : 0;
+  const int gaugeW = std::min(textWidth(c.gauge.c_str(), F_TINY), w / 3);
+  textLeft(x + pad, y + 4, w - 2 * pad - gaugeW - 4, c.name, F_SMALL, P->text, P->card);
+  if (gaugeW > 0) textLeft(x + w - pad - gaugeW, y + 7, gaugeW, c.gauge, F_TINY, tone, P->card);
+  textMid(x + 4, y + head, w - 8, st.label, F_MEDIUM, P->text, P->card);
+  const int btnH = std::max(30, std::min(WIDE ? 62 : 52, h - head - label - link - 14));
+  const int btnY = y + h - link - btnH - 6;
+  drawRound(x + pad, btnY, w - 2 * pad, btnH, 12, P->good, P->card);
+  textMid(x + pad, btnY + (btnH - F_MEDIUM.height) / 2, w - 2 * pad, "Fait !", F_MEDIUM, nightNow ? INK : RGB(255, 255, 255), P->good);
+  zone(x, btnY - 6, w, btnH + 8, ACT_STEP, static_cast<int>(ci), static_cast<int>(si));
+  if (more) {
+    textMid(x, y + h - F_TINY.height - 4, w, "Tous les enfants ›", F_TINY, P->muted, P->card);
+    zone(x, y + h - link - 6, w, link + 6, ACT_TAB, dash::ROUTINE);
+  }
+  return true;
+}
 
 #if LCD_W >= 400
 const HpImage& sky64(hpui::Sky sky) {
@@ -313,8 +349,9 @@ void homeRightWide(const HpDash& d) {
     }
   }
 
-  // Agenda.
+  // Agenda (ou, pendant une routine, l'étape à valider).
   const int ay = top + h + 6, ah = 102;
+  if (routineCard(d, x, ay, w, TABS_Y - ay - 4)) return;
   card(x, ay, w, ah, P->card);
   accent(x, ay, ah, P->next);
   const int rowH = F_SMALL.height + 2, limit = ay + ah - 4;
@@ -411,6 +448,8 @@ void home(const HpDash& d) {
   } else {
     textMid(X(124), Y(18), X(188), "Météo indisponible", F_TINY, P->muted, P->card);
   }
+
+  if (routineCard(d, right, Y(52), cardW, Y(192) - Y(52))) return;
 
   // Les prochains événements.
   card(right, Y(52), cardW, Y(90), P->card);
@@ -1002,6 +1041,23 @@ std::string hpDashSignature(const HpDash& d) {
     for (const hpui::DayFc& day : o.days)
       for (int v : {day.weekday, day.tmin, day.tmax, day.pop, day.rain_tenths, day.wind, day.uv, day.sunrise, day.sunset, static_cast<int>(day.sky)}) number(v);
   };
+  const auto routineState = [&] {
+    word(d.routine.title);
+    number(d.live);
+    for (const dash::Column& c : d.routine.columns) {
+      word(c.name);
+      if (d.live) {
+        word(c.gauge);
+        number(c.percent);
+        number(c.tone);
+      }
+      number(c.first);
+      for (const dash::Step& step : c.steps) {
+        word(step.label);
+        number(step.done + 2 * step.next);
+      }
+    }
+  };
   const auto env = [&] {
     number(d.env.known);
     if (d.env.known) for (int v : {d.env.tenths, d.env.humidity, d.env.pressure}) number(v);
@@ -1011,6 +1067,7 @@ std::string hpDashSignature(const HpDash& d) {
       number(d.minute);
       number(d.day);
       number(homePose(d, isNight(d)));
+      routineState();
       env();
       forecast();
       agendaDays();
@@ -1019,23 +1076,7 @@ std::string hpDashSignature(const HpDash& d) {
       if (d.outlook.known) for (int v : {d.outlook.temp, static_cast<int>(d.outlook.sky), d.outlook.days.empty() ? -1 : d.outlook.days[0].pop}) number(v);
       break;
     case dash::AGENDA: agendaDays(); break;
-    case dash::ROUTINE:
-      word(d.routine.title);
-      number(d.live);
-      for (const dash::Column& c : d.routine.columns) {
-        word(c.name);
-        if (d.live) {
-          word(c.gauge);
-          number(c.percent);
-          number(c.tone);
-        }
-        number(c.first);
-        for (const dash::Step& step : c.steps) {
-          word(step.label);
-          number(step.done + 2 * step.next);
-        }
-      }
-      break;
+    case dash::ROUTINE: routineState(); break;
     case dash::SHOPPING: items(d.shopping); break;
     case dash::TODO: items(d.todo); break;
     case dash::MORE: number(d.satellite); break;

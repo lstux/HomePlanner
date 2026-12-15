@@ -474,6 +474,17 @@ static void testDash() {
   d.routine.columns = {{"Léo", "a/s", "+6 min", 40, 0, {{"a", "Ranger", true, false}, {"b", "Douche", false, true}}, 0},
                        {"Mia", "b/s", "-3 min", -20, 1, {{"a", "Ranger", false, true}}, 0}};
   hpDashDraw(d); save("nuit-routine-onglet");
+  d.tab = dash::HOME; d.minute = 20 * 60 + 15; d.routine.columns[0].steps[1].id = "teeth";
+  hpDashDraw(d); save("routine-accueil");  // l'accueil pendant une routine : mascotte en pose, étape et bouton
+  {
+    HpHit hit; bool found = false;
+    for (int y = 0; y < LCD_H && !found; y += 2)
+      for (int x = 0; x < LCD_W && !found; x += 2) { hit = hpDashHit(x, y); found = hit.action == ACT_STEP; }
+    assert(found && hit.arg == 0 && hit.step == 1);  // le bouton valide l'étape en cours de Léo
+  }
+  d.routine.columns[0].steps[1].next = false; d.routine.columns[0].steps[1].done = true;
+  d.routine.columns[1].steps[0].next = true;
+  hpDashDraw(d); save("routine-accueil-2");
   hpSetNight(false);
 }
 #endif
