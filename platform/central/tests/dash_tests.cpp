@@ -106,14 +106,14 @@ static void testNavigation() {
   n.open(SHOPPING, 100000);
   assert(!n.update(false, 129999, 30000) && n.update(false, 130000, 30000) && n.tab == HOME);
   n.open(AGENDA, 200000);
-  assert(n.update(true, 200001, 30000) && n.tab == ROUTINE);  // la routine commence : elle passe devant
+  assert(n.update(true, 200001, 30000) && n.tab == HOME);  // la routine commence : retour à l'accueil, qui montre l'étape
   n.open(SHOPPING, 210000);
   assert(!n.update(true, 220000, 30000) && n.tab == SHOPPING);  // on peut aller ailleurs
   n.touch(230000);
-  assert(!n.update(true, 259999, 30000) && n.update(true, 260000, 30000) && n.tab == ROUTINE);
+  assert(!n.update(true, 259999, 30000) && n.update(true, 260000, 30000) && n.tab == HOME);
   n.page = 1;
   assert(n.update(true, 300000, 30000) && n.page == 0);
-  assert(n.update(false, 300001, 30000) && n.tab == HOME);  // finie : retour à l'accueil
+  assert(!n.update(false, 300001, 30000) && n.tab == HOME);  // finie : on est déjà à l'accueil
 }
 
 int main() {
