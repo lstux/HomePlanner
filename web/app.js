@@ -65,8 +65,6 @@ function renderTiming(r, info) {
   $("gauge").hidden = info.state === "empty";
   $("gauge").dataset.tone = g.tone;
   $("gauge-needle").style.left = `${g.position}%`;
-  $("gauge-fill").style.left = `${Math.min(50, g.position)}%`;
-  $("gauge-fill").style.width = `${Math.abs(g.position - 50)}%`;
   const trend = !info.losing ? "" : info.slack >= 0 ? " · ⏳ l'avance fond" : " · ⏳ le retard grandit";
   $("gauge-label").textContent = (info.state === "done" ? "Fini : " : "") + g.label + trend;
 
@@ -140,6 +138,12 @@ function render() {
   $("routine-select").replaceChildren(...config.routines.map((x) => el("option", { value: x.id, textContent: `${x.icon} ${x.name}`, selected: x.id === r.id })));
 
   renderTiming(r, info);
+  const doneButton = $("step-done");
+  doneButton.hidden = !info.next || info.state === "done";
+  if (!doneButton.hidden) {
+    doneButton.textContent = `✓ Fait : ${info.next.icon} ${info.next.label}`;
+    doneButton.onclick = () => toggle(info.next);
+  }
   renderAnchor(r, done);
   renderRequests();
   $("progress-bar").style.width = info.total ? `${(100 * info.doneCount) / info.total}%` : "0";

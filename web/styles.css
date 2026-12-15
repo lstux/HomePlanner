@@ -39,10 +39,12 @@ select, input[type=text], input[type=number], input[type=date], input[type=time]
 .gauge[data-tone=warn] { --tone: #e0a100; }
 .gauge[data-tone=late] { --tone: #d9532c; }
 .gauge strong { display: block; font-size: 18px; }
-.gauge-track { position: relative; height: 18px; margin: 10px 8px 4px; border-radius: 99px; background: linear-gradient(90deg, #f6d5c9, #fdeec4 50%, #d5ead6); }
-#gauge-fill { position: absolute; top: 0; bottom: 0; background: var(--tone); opacity: .55; transition: left .6s, width .6s; }
-.gauge-center { position: absolute; left: calc(50% - 2px); top: -5px; bottom: -5px; width: 4px; background: var(--ink); border-radius: 2px; }
+.gauge-track { position: relative; height: 18px; margin: 12px 8px 4px; border-radius: 99px; background: linear-gradient(90deg, #f1b9a6, #f6d5c9 30%, #fdeec4 45%, #fdeec4 55%, #d5ead6 70%, #a9d8b0); }
+.gauge-center { position: absolute; left: calc(50% - 1px); top: 3px; bottom: 3px; width: 2px; background: #0004; border-radius: 1px; }
 #gauge-needle { position: absolute; top: -3px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--tone); border: 3px solid #fff; box-shadow: 0 1px 6px #0006; transition: left .6s; }
+.step-done { display: block; width: 100%; margin: 12px 0; border: 0; border-radius: 18px; background: var(--primary); color: #fff; padding: 16px 18px; font: inherit; font-size: 20px; font-weight: 800; box-shadow: 0 3px 0 #0003; }
+.step-done:active { transform: translateY(2px); box-shadow: none; }
+.step-done[hidden] { display: none; }
 .gauge-legend { display: flex; justify-content: space-between; font-size: 12px; color: #5f726a; }
 .gauge-legend span { flex: 1; }
 .gauge-legend span:first-child { text-align: left; }
@@ -98,7 +100,7 @@ summary { cursor: pointer; font-weight: 700; padding: 12px 0; }
 .button { border: 0; border-radius: 12px; background: var(--primary); color: #fff; padding: 12px 18px; font-weight: 700; }
 .button.secondary { background: var(--soft-3); color: var(--ink); }
 .save-bar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--bg); }
-@media (prefers-reduced-motion: reduce) { .mascot.pop { animation: none; } #progress-bar, #timer-bar, #gauge-fill, #gauge-needle { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mascot.pop { animation: none; } #progress-bar, #timer-bar, #gauge-needle { transition: none; } }
 .sync-state { text-align: center; font-size: 12px; color: #873a2b; }
 .sync-state[data-ok=true] { color: var(--primary); }
 body { padding-bottom: 76px; }
