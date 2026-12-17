@@ -1,0 +1,12 @@
+{
+  "listen": "127.0.0.1:8480",
+  "behind_proxy": true,
+  "allowed_origins": [
+    "https://lstux.github.io",
+    "https://homeplanner.lslinux.org"
+  ],
+  "auth": {
+    "type": "file",
+    "path": "/var/lib/homeplanner-relay/households.json"
+  }
+}

@@ -1,0 +1,30 @@
+# Paquets .deb et .rpm (voir build-packages.sh). Variables : VERSION, ARCH (amd64, arm64, arm7).
+name: homeplanner-relay
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: net
+priority: optional
+maintainer: lstux <noreply@users.noreply.github.com>
+description: |
+  Relais HomePlanner : permet d'atteindre sa centrale hors de la maison, en HTTPS,
+  sans ouvrir de port sur la box (la centrale se connecte au relais).
+homepage: https://github.com/lstux/HomePlanner
+license: GPL-3.0-or-later
+contents:
+  - src: dist/bin/${ARCH}/homeplanner-relay
+    dst: /usr/bin/homeplanner-relay
+    file_info: { mode: 0755 }
+  - src: packaging/homeplanner-relay.service
+    dst: /lib/systemd/system/homeplanner-relay.service
+  - src: packaging/relay.json
+    dst: /etc/homeplanner-relay/relay.json
+    type: config|noreplace
+    file_info: { mode: 0644 }
+  - src: packaging/nginx-homeplanner-relay.conf
+    dst: /usr/share/doc/homeplanner-relay/examples/nginx-homeplanner-relay.conf
+  - src: README.md
+    dst: /usr/share/doc/homeplanner-relay/README.md
+scripts:
+  postinstall: packaging/postinstall.sh
+  preremove: packaging/preremove.sh

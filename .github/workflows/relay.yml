@@ -1,0 +1,87 @@
+name: Relais (service et paquets)
+
+on:
+  push:
+    branches: [main]
+    tags: ["relay-v*"]
+    paths:
+      - "server/**"
+      - ".github/workflows/relay.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - ".github/workflows/relay.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: server/go.mod
+      - name: Formatage, analyse et tests
+        working-directory: server
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet ./...
+          go test -race -count=1 ./...
+
+  packages:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: server/go.mod
+      - name: nfpm
+        run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.41.1
+      - name: Paquets (tar.gz, deb, rpm ; amd64, arm64, arm7)
+        working-directory: server
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/relay-v* ]]; then v="${GITHUB_REF_NAME#relay-v}"; else v="0.0.0+g${GITHUB_SHA::7}"; fi
+          VERSION="$v" ./build-packages.sh
+      - name: Contrôle des paquets
+        working-directory: server/dist
+        run: |
+          sudo apt-get install -y rpm >/dev/null
+          for f in *.deb; do echo "== $f"; dpkg-deb -I "$f" | grep -E "Package|Version|Architecture"; dpkg-deb -c "$f" | grep -E "usr/bin|systemd|etc/homeplanner"; done
+          for f in *.rpm; do echo "== $f"; rpm -qp --queryformat '%{NAME} %{VERSION} %{ARCH}\n' "$f"; rpm -qpl "$f" | grep -E "usr/bin|systemd|etc/homeplanner"; done
+          test "$(ls *.deb | wc -l)" = 3 && test "$(ls *.rpm | wc -l)" = 3 && test "$(ls *.tar.gz | wc -l)" = 3
+      - name: Installation du .deb et création d'un foyer
+        working-directory: server/dist
+        run: |
+          sudo dpkg -i homeplanner-relay_*_amd64.deb
+          getent passwd homeplanner-relay
+          homeplanner-relay -version
+          sudo -u homeplanner-relay homeplanner-relay household add essai
+          sudo -u homeplanner-relay homeplanner-relay household list | grep -x essai
+          sudo dpkg -r homeplanner-relay && echo "dpkg -r : ok" || echo "dpkg -r : code $?"
+          ls -la /var/lib/homeplanner-relay /usr/bin/homeplanner-relay || true
+          sudo test -f /var/lib/homeplanner-relay/households.json   # les foyers sont conservés
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homeplanner-relay-packages
+          path: |
+            server/dist/*.tar.gz
+            server/dist/*.deb
+            server/dist/*.rpm
+            server/dist/SHA256SUMS
+      - name: Publication (étiquette relay-v*)
+        if: startsWith(github.ref, 'refs/tags/relay-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "Relais ${GITHUB_REF_NAME#relay-v}" --generate-notes \
+            server/dist/*.tar.gz server/dist/*.deb server/dist/*.rpm server/dist/SHA256SUMS

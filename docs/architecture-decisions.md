@@ -77,3 +77,9 @@ The product name shown in the UI is **Home**. The repository and software projec
 **Status:** Accepted
 
 Mascot dialogue, context selection, personality, poses, and visual assets should be data-driven and separate from routine business logic. Existing Slovingo and point-and-click game assets should be audited before creating new assets.
+
+## ADR-010 — Remote access goes through an outbound relay, never an open port
+
+**Status:** Accepted
+
+A central never listens on the Internet (no port forwarding, no TLS server on the ESP32). It opens an outbound HTTPS long poll to a relay (`server/`, Go, behind nginx) that forwards a short allow-list of `/api/v1` requests from phones. Pairing, firmware update and peer admission stay local. Households have their own credentials on the relay (file or PocketBase); the relay address and credentials are set on the central and handed to the apps with the rest of the family configuration. Sharing between households (shared agenda, postcards) is store-and-forward data on the server, not tunnelling.
