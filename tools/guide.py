@@ -178,6 +178,7 @@ limits=["La centrale et la montre n'ont pas encore été essayées en vrai, ni l
  "La position des proches est saisie à la main. Rien n'est suivi."]
 # Points ouverts : à tenir à jour (retirer ce qui est réglé, ajouter ce qui apparaît).
 pending=[
+ "Accès hors de la maison (relais, dossier server/) : le service et ses paquets (tar.gz, deb, rpm) existent, mais la centrale ne s\'y connecte pas encore et la WebApp n\'a pas le repli vers le relais ; réglages (adresse, identifiant, secret) à saisir sur la centrale et à distribuer aux appli. Jamais essayé en vrai sur ton serveur nginx. Partage entre foyers (agenda, cartes postales) : à concevoir.",
  "Onglets des centrales : l\'onglet « À faire » ne permet pas d\'ajouter ni de supprimer une tâche (depuis l\'appli seulement). Fond qui suit l\'heure et le ciel : couleurs à juger sur l\'écran réel (le fond est uni, sans dégradé).",
  "Météo détaillée des centrales tactiles : même requête Open-Meteo qu\'avant (une par heure) ; à juger sur l\'écran réel (lisibilité du 320x240). Pas de détail au toucher, pas de carte du vent ni de vue horaire de la pluie.",
  "Point d\'accès : tester sur une centrale neuve (réseau ouvert, écran d\'infos), puis avec un Wi-Fi enregistré (mot de passe affiché), puis changer le mot de passe dans le portail (il disparaît de l\'écran) ; BOOT 5 s efface le Wi-Fi et remet le défaut. Pas encore : QR code Wi-Fi, mot de passe par appareil.",

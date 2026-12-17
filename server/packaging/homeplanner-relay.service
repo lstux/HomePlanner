@@ -1,0 +1,31 @@
+[Unit]
+Description=HomePlanner relay (accès aux centrales hors de la maison)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=homeplanner-relay
+Group=homeplanner-relay
+ExecStart=/usr/bin/homeplanner-relay -config /etc/homeplanner-relay/relay.json serve
+Restart=on-failure
+RestartSec=5
+StateDirectory=homeplanner-relay
+StateDirectoryMode=0750
+# Durcissement : le service n'écoute qu'en local (nginx est devant) et n'écrit que dans son dossier d'état.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

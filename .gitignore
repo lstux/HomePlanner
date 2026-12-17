@@ -2,3 +2,4 @@ ota-key.txt
 **/.pio
 _site/
 __pycache__/
+server/dist/
