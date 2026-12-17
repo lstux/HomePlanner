@@ -3,6 +3,7 @@ import { syncOnce } from "./sync.js";
 import { pair, seenText } from "./pairing.js";
 import { canAct, roleText, deviceTitle, sortDevices, isStale, centralDetail } from "./rights.js";
 import { DELAYS, MAX_WINDOWS, defaultWindow, canFlip, hasDashboard, screenKey, screenSettings, delayLabel, windowProblem } from "./screens.js";
+import { householdOk, relayAddress, parseRemote, relayable, relayUrl, remoteToKeep, remoteStateText, relayStatusMessage } from "./remote.js";
 import { latestFirmware, newerVersion, versionLabel, sendFirmware, startSelfUpdate, waitForVersion, autoUpdates } from "./ota.js";
 
 const $ = (id) => document.getElementById(id);
@@ -16,17 +17,36 @@ let deviceName = read("home.deviceName") || "Téléphone";
 // Identité de cet appareil (donnée par la centrale), gardée pour les moments hors ligne.
 let me = (() => { try { return JSON.parse(read("home.me")); } catch { return null; } })();
 let requests = 0, joining = "";
+// Accès hors de la maison : adresse du relais et foyer, donnés par la centrale quand on est chez soi.
+let remote = parseRemote(read("home.remote"));
+let via = "home", lastRelayOk = 0, remoteCheckedAt = 0;
 
 async function request(path, body) {
-  const url = new URL(server + path);
-  const local = ["localhost", "127.0.0.1"].includes(url.hostname);
-  // Chrome : autorise l'appel HTTP vers le réseau local depuis une page HTTPS (après accord de l'utilisateur).
-  const lan = location.protocol === "https:" && url.protocol === "http:" && !local ? { targetAddressSpace: "local" } : {};
+  const method = body ? "POST" : "GET";
   const headers = { "X-HomePlanner-Key": key, ...(body ? { "Content-Type": "application/json" } : {}) };
-  let response;
-  try {
-    response = await fetch(url, { ...lan, headers, method: body ? "POST" : "GET", body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000) });
-  } catch { throw new Error("Centrale injoignable"); }
+  const init = () => ({ headers, method, body: body && JSON.stringify(body) });
+  // Chez soi : la centrale elle-même. Dehors (ou si elle ne répond pas) : le relais, pour les routes qu'il transmet.
+  const direct = () => {
+    const url = new URL(server + path);
+    const local = ["localhost", "127.0.0.1"].includes(url.hostname);
+    // Chrome : autorise l'appel HTTP vers le réseau local depuis une page HTTPS (après accord de l'utilisateur).
+    const lan = location.protocol === "https:" && url.protocol === "http:" && !local ? { targetAddressSpace: "local" } : {};
+    return fetch(url, { ...lan, ...init(), signal: AbortSignal.timeout(15000) });
+  };
+  const relayed = () => fetch(relayUrl(remote, method, path), { ...init(), signal: AbortSignal.timeout(25000) });
+  const order = !relayable(method, path) || !remote ? [["home", direct]]
+    : via === "relay" && Date.now() - lastRelayOk < 5 * 60000 ? [["relay", relayed], ["home", direct]] : [["home", direct], ["relay", relayed]];
+  let response, used, relayProblem = 0;
+  for (const [name, go] of order) {
+    try {
+      const answer = await go();
+      if (name === "relay" && [429, 503, 504].includes(answer.status)) { relayProblem = answer.status; continue; }
+      response = answer; used = name; break;
+    } catch { /* on essaie l'autre chemin */ }
+  }
+  if (!response) throw new Error(relayProblem ? relayStatusMessage(relayProblem) : "Centrale injoignable");
+  via = used;
+  if (used === "relay") lastRelayOk = Date.now();
   if (response.status === 401) throw Object.assign(new Error("Appareil non appairé"), { status: 401 });
   if (response.status === 404) throw Object.assign(new Error("Firmware de la centrale à mettre à jour"), { status: 404 });
   if (!response.ok) throw Object.assign(new Error("Erreur de la centrale (" + response.status + ")"), { status: response.status });
@@ -56,7 +76,8 @@ export function initCentral(app, onChange) {
         if (result.me) setMe(result.me, result.requests, result.join);
         if (result.oldFirmware) status("Courses et contacts non partagés : firmware de la centrale à mettre à jour.", false);
         else if (result.tooBig.length) status("Une liste est trop longue pour la centrale : supprime des éléments.", false);
-        else status(result.pending ? "Synchronisation en cours…" : "Synchronisé avec la maison", true);
+        else status(result.pending ? "Synchronisation en cours…" : via === "relay" ? "Synchronisé à distance (par le relais)" : "Synchronisé avec la maison", true);
+        if (via === "home") rememberRemote();
         onChange(result);
         if (result.pending) again = true;
       } catch (error) {
@@ -70,6 +91,17 @@ export function initCentral(app, onChange) {
       }
     })();
     return running;
+  }
+  // Chez soi, on note l'adresse du relais et le foyer pour pouvoir s'en servir une fois dehors (au plus toutes les 10 minutes).
+  async function rememberRemote(force) {
+    if (!force && Date.now() - remoteCheckedAt < 600000) return;
+    remoteCheckedAt = Date.now();
+    try { adopt(remoteToKeep(await request("/api/v1/remote"))); } catch { /* firmware plus ancien : pas de relais */ }
+  }
+  function adopt(found) {
+    if (found === null) return;
+    remote = found || null;
+    keep("home.remote", remote ? JSON.stringify(remote) : "");
   }
   function soon() { clearTimeout(timer); timer = setTimeout(sync, 800); }
 
@@ -135,6 +167,46 @@ export function initCentral(app, onChange) {
         ...rows, add);
     };
     render();
+    return box;
+  }
+
+  // Accès hors de la maison : réservé aux admins, à régler depuis le réseau de la maison (la centrale mémorise le secret).
+  async function remoteEditor() {
+    const box = text("details", "", "screen-settings");
+    box.append(text("summary", "Accès hors de la maison (relais)"));
+    const body = text("div", "");
+    box.append(body);
+    if (via === "relay") { body.append(text("p", "À régler depuis le réseau de la maison.", "muted")); return box; }
+    let info = null;
+    try { info = await request("/api/v1/remote"); } catch { /* firmware plus ancien */ }
+    if (info?.supported === false) return null;
+    adopt(remoteToKeep(info));
+    if (!info) { body.append(text("p", remoteStateText(null), "muted")); return box; }
+    const field = (label, input) => { const f = text("label", "", "field"); f.append(text("span", label), input); return f; };
+    const input = (type, value, extra = {}) => Object.assign(document.createElement("input"), { type, value: value || "", autocomplete: "off", ...extra });
+    const url = input("url", info.url, { placeholder: "https://relay.exemple.org" });
+    const household = input("text", info.household, { placeholder: "identifiant du foyer (minuscules, chiffres, - et _)" });
+    const secret = input("password", "", { placeholder: info.configured ? "inchangé" : "secret remis par l'administrateur du relais", autocomplete: "new-password" });
+    const message = text("p", remoteStateText(info), "muted");
+    const save = Object.assign(text("button", "Enregistrer", "button primary"), { type: "button" });
+    const forgetButton = Object.assign(text("button", "Oublier", "button secondary"), { type: "button", hidden: !info.configured });
+    const send = async (payload) => {
+      try {
+        const answer = await request("/api/v1/remote", payload);
+        adopt(remoteToKeep(answer)); remoteCheckedAt = Date.now();
+        devices();
+      } catch (error) { message.textContent = error.status === 400 ? "Adresse, identifiant ou secret refusé." : error.status === 403 ? "Réservé aux admins." : error.message; }
+    };
+    save.onclick = () => {
+      if (!relayAddress(url.value)) { message.textContent = "L'adresse du relais doit commencer par https://"; return; }
+      if (!householdOk(household.value.trim())) { message.textContent = "Identifiant du foyer invalide."; return; }
+      if (!info.configured && !secret.value) { message.textContent = "Saisis le secret du foyer."; return; }
+      send({ url: relayAddress(url.value), household: household.value.trim(), secret: secret.value });
+    };
+    forgetButton.onclick = () => { if (confirm("Oublier l'accès au relais ? Les téléphones ne pourront plus joindre la maison de l'extérieur.")) send({ url: "" }); };
+    const buttons = text("div", "", "device-buttons");
+    buttons.append(save, forgetButton);
+    body.append(field("Adresse du relais", url), field("Foyer", household), field("Secret", secret), buttons, message);
     return box;
   }
 
@@ -215,7 +287,8 @@ export function initCentral(app, onChange) {
         field.append(check, text("span", "Mises à jour automatiques la nuit (entre 3 h et 4 h 30 ; retour à l'ancienne version si la nouvelle ne retrouve pas le Wi-Fi)"));
         return field;
       })()];
-      box.replaceChildren(...joinCard, ...primaryRow, ...autoRow, ...sortDevices(answer.devices).map((d) => {
+      const remoteBox = !me?.admin || !answer.central ? null : await remoteEditor();
+      box.replaceChildren(...joinCard, ...primaryRow, ...autoRow, ...(remoteBox ? [remoteBox] : []), ...sortDevices(answer.devices).map((d) => {
         const row = text("div", "", "row device");
         const label = text("span", "");
         label.append(text("strong", deviceTitle(d, app.config)),
