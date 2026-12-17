@@ -1,9 +1,9 @@
 #include "remote_logic.h"
 
 #ifdef ARDUINO
-#include "board.h"  // HP_HAS_TOUCH : la petite carte n'embarque pas l'accès à distance
+#include "board.h"  // HP_HAS_RELAY : selon la carte
 #endif
-#if !defined(ARDUINO) || HP_HAS_TOUCH
+#if !defined(ARDUINO) || HP_HAS_RELAY
 
 #include <ArduinoJson.h>
 #include <cctype>
@@ -105,4 +105,4 @@ std::string hpRemoteReplyJson(int status, const std::string& contentType, const 
   return out;
 }
 
-#endif  // !ARDUINO || HP_HAS_TOUCH
+#endif  // !ARDUINO || HP_HAS_RELAY
