@@ -25,19 +25,28 @@ func testServer(t *testing.T) (*httptest.Server, Config) {
 	return ts, cfg
 }
 
-func do(t *testing.T, method, url string, body string, mutate func(*http.Request)) (int, string, http.Header) {
-	t.Helper()
+// try never fails the test (usable from goroutines): code -1 on a transport error.
+func try(method, url string, body string, mutate func(*http.Request)) (int, string, http.Header) {
 	req, _ := http.NewRequest(method, url, strings.NewReader(body))
 	if mutate != nil {
 		mutate(req)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatal(err)
+		return -1, err.Error(), nil
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(resp.Body)
 	return resp.StatusCode, string(data), resp.Header
+}
+
+func do(t *testing.T, method, url string, body string, mutate func(*http.Request)) (int, string, http.Header) {
+	t.Helper()
+	code, data, hdr := try(method, url, body, mutate)
+	if code == -1 {
+		t.Fatal(data)
+	}
+	return code, data, hdr
 }
 
 func central(req *http.Request) { req.SetBasicAuth("dupont", "s3cret") }
@@ -50,7 +59,7 @@ func fakeCentral(t *testing.T, base string, handler func(request) reply) (stop f
 	go func() {
 		defer close(done)
 		for !quit.Load() {
-			code, body, _ := do(t, "GET", base+"/relay/v1/poll", "", central)
+			code, body, _ := try("GET", base+"/relay/v1/poll", "", central)
 			if code != 200 {
 				continue
 			}
@@ -60,7 +69,7 @@ func fakeCentral(t *testing.T, base string, handler func(request) reply) (stop f
 				return
 			}
 			rep, _ := json.Marshal(handler(rq))
-			do(t, "POST", base+"/relay/v1/reply/"+rq.ID, string(rep), central)
+			try("POST", base+"/relay/v1/reply/"+rq.ID, string(rep), central)
 		}
 	}()
 	return func() { quit.Store(true); <-done }
@@ -114,7 +123,7 @@ func TestOfflineCentral(t *testing.T) {
 
 func TestSlowCentralTimesOut(t *testing.T) {
 	ts, _ := testServer(t)
-	go do(t, "GET", ts.URL+"/relay/v1/poll", "", central) // online, but never answers
+	go try("GET", ts.URL+"/relay/v1/poll", "", central) // online, but never answers
 	time.Sleep(100 * time.Millisecond)
 	start := time.Now()
 	code, body, _ := do(t, "GET", ts.URL+"/h/dupont/api/v1/health", "", nil)
