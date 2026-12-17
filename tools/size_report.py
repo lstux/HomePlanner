@@ -45,10 +45,12 @@ def parse(text: str):
         if not match:
             pending = None
             continue
-        name, _address, size, path = match.groups()
+        name, address, size, path = match.groups()
+        if int(address, 16) < 0x1000:
+            continue  # sections de débogage ou d'attributs : adresse 0, jamais flashées
         section = name or pending
         pending = None
-        if not section or not section.startswith((".", "COMMON")):
+        if not section or not section.startswith((".", "COMMON")) or section.startswith((".debug", ".riscv", ".comment")):
             continue
         if section.startswith(RAM_ONLY) or ".bss" in section or section.startswith(".noinit"):
             continue
