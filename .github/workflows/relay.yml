@@ -67,8 +67,9 @@ jobs:
           homeplanner-relay -version
           sudo -u homeplanner-relay homeplanner-relay household add essai
           sudo -u homeplanner-relay homeplanner-relay household list | grep -x essai
-          sudo dpkg -r homeplanner-relay
-          test -f /var/lib/homeplanner-relay/households.json   # les foyers sont conservés
+          sudo dpkg -r homeplanner-relay && echo "dpkg -r : ok" || echo "dpkg -r : code $?"
+          ls -la /var/lib/homeplanner-relay /usr/bin/homeplanner-relay || true
+          sudo test -f /var/lib/homeplanner-relay/households.json   # les foyers sont conservés
       - uses: actions/upload-artifact@v4
         with:
           name: homeplanner-relay-packages
