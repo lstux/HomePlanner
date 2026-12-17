@@ -32,7 +32,7 @@
     }
   ],
   "watch": {
-    "needs": "une LilyGO T-Watch 2020 (prends la version que tu utilises pour Slovingo) et un câble USB de données.",
+    "needs": "une LilyGO T-Watch 2020 et un câble USB de données.",
     "backup": "Avant la première fois, sauvegarde la montre (cette page ne sait pas le faire) : pip install esptool, puis python -m esptool --port <PORT> --baud 921600 read_flash 0 0x1000000 sauvegarde-twatch.bin",
     "steps": ["Branche la montre, allume-la et ferme tout moniteur série.", "Clique sur le bouton, puis choisis le port USB.", "Laisse « Erase device » décochée : sinon réglages et leçons de la montre sont effacés."]
   }

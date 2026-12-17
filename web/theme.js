@@ -5,9 +5,9 @@ import { write } from "./store.js";
 const KEY = "home.theme.v1", PALETTE_KEY = "home.palette.v1";
 export const DEFAULT_THEME = "kids";
 export const THEMES = {
-  kids: { label: "Kids", hint: "Les Tatras, le renard et la hase enfants" },
+  kids: { label: "Kids", hint: "Le renard et la hase, version enfants" },
   friends: { label: "Friends", hint: "Le renard et la hase, plus grands" },
-  "sk-fr": { label: "Roadtrip", hint: "Gab, Andrea et les enfants en voiture" },
+  roadtrip: { label: "Roadtrip", hint: "Le renard et la hase adultes, en voiture" },
 };
 // Couleurs : `bar` est la couleur de la barre du navigateur (--ink de la palette, voir styles.css).
 export const DEFAULT_PALETTE = "vert";
@@ -20,7 +20,7 @@ export const PALETTES = {
   rose: { label: "Rose", bar: "#3b212c", dot: "#6a344b" },
 };
 // Avant le choix séparé des couleurs, chaque série avait les siennes : on les garde pour les appareils déjà réglés.
-const LEGACY_PALETTE = { kids: "vert", friends: "bleu", "sk-fr": "bordeaux" };
+const LEGACY_PALETTE = { kids: "vert", friends: "bleu", roadtrip: "bordeaux" };
 export const MOODS = ["content", "bravo", "think", "comfort"];
 export const WHO = ["fox", "rabbit"];
 

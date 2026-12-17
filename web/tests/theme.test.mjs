@@ -17,7 +17,7 @@ test("un appareil déjà réglé garde ses couleurs d'avant, un choix de couleur
   assert.equal(loadPalette(), "vert");
   memory.set("home.theme.v1", JSON.stringify("friends"));
   assert.equal(loadPalette(), "bleu");
-  memory.set("home.theme.v1", JSON.stringify("sk-fr"));
+  memory.set("home.theme.v1", JSON.stringify("roadtrip"));
   assert.equal(loadPalette(), "bordeaux");
   memory.set("home.palette.v1", JSON.stringify("rose"));
   assert.equal(loadPalette(), "rose");  // indépendant des mascottes

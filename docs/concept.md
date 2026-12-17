@@ -70,7 +70,7 @@ Planned or potential modules:
 
 The fox and rabbit are recurring characters, not decorative stickers.
 
-The mascot system should support contextual interventions inspired by Slovingo:
+The mascot system should support contextual interventions:
 
 - Greetings and time-of-day messages.
 - Encouragement and congratulations.
@@ -78,7 +78,7 @@ The mascot system should support contextual interventions inspired by Slovingo:
 - Gentle reminders.
 - Situation-specific dialogue.
 
-The characters may use different visual packs or skins. Existing assets from MathPulse, Slovingo, and Slovingo Friends should be inventoried before commissioning new artwork.
+The characters may use different visual packs or skins. Existing character artwork should be inventoried before commissioning new artwork.
 
 The point-and-click project suggests a possible later direction for animated characters with poses, movement, and simple scene interactions. This should not block the first PWA version.
 
@@ -140,7 +140,7 @@ Formatting the SD card must be an explicit, protected administrative operation. 
 ### Phase 0 — Research and foundations
 
 - Review the existing C6 sd-server firmware and its tests.
-- Inspect the Slovingo mascot intervention model and existing character assets.
+- Inspect existing mascot intervention models and character assets.
 - Define the data model and synchronization protocol.
 - Define central storage, recovery, and OTA requirements.
 
