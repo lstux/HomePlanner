@@ -27,9 +27,12 @@ for ARCH in amd64 arm64 arm7; do
   rm -rf "$stage"
 
   if command -v nfpm >/dev/null; then
+    # nfpm ne développe pas ${ARCH} dans les chemins sources : on le fait ici.
+    sed "s/\${ARCH}/$ARCH/g" nfpm.yaml > "dist/nfpm-$ARCH.yaml"
     for format in deb rpm; do
-      ARCH="$ARCH" VERSION="$VERSION" nfpm package --config nfpm.yaml --packager "$format" --target dist/
+      VERSION="$VERSION" nfpm package --config "dist/nfpm-$ARCH.yaml" --packager "$format" --target dist/
     done
+    rm "dist/nfpm-$ARCH.yaml"
   else
     echo "nfpm absent : pas de .deb/.rpm pour $ARCH" >&2
   fi
