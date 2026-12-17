@@ -3,6 +3,11 @@
 #include <Arduino.h>
 #include "board_config.h"
 
+// Accès à distance par le relais (remote.cpp) : par défaut sur les cartes tactiles ; une carte peut l'activer dans board_config.h.
+#ifndef HP_HAS_RELAY
+#define HP_HAS_RELAY HP_HAS_TOUCH
+#endif
+
 void boardPower();               // à appeler en premier : maintient l'alimentation si la carte le demande
 bool boardInit();                // écran (et tactile) prêts, écran noir
 void lcdBacklight(uint8_t percent);

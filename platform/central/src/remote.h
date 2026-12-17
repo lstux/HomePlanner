@@ -18,7 +18,7 @@ struct HpRemoteInfo {
   uint32_t served = 0;         // requêtes de téléphones traitées depuis le démarrage
 };
 
-#if HP_HAS_TOUCH
+#if HP_HAS_RELAY
 // Au démarrage : lit les réglages (NVS).
 void hpRemoteBegin();
 // Dans loop() : online = Wi-Fi connecté, serveur HTTP lancé, centrale principale. Lance la tâche au besoin.

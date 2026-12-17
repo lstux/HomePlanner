@@ -14,7 +14,7 @@ void hpRemoteInfoJson(JsonObject out) {
   }
 }
 
-#if HP_HAS_TOUCH
+#if HP_HAS_RELAY
 
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
@@ -27,7 +27,11 @@ void hpRemoteInfoJson(JsonObject out) {
 
 namespace {
 constexpr uint32_t kPollTimeoutMs = 35000, kLocalTimeoutMs = 12000, kConnectedWithinMs = 70000;
-constexpr size_t kMaxLocalReply = 96000;
+#if HP_HAS_TOUCH
+constexpr size_t kMaxLocalReply = 96000;  // cartes avec PSRAM
+#else
+constexpr size_t kMaxLocalReply = 32000;  // sans PSRAM : 512 Ko de RAM en tout
+#endif
 constexpr uint32_t kBackoffMinMs = 5000, kBackoffMaxMs = 60000;
 
 std::mutex mu;
@@ -247,4 +251,4 @@ HpRemoteInfo hpRemoteInfo() {
   return info;
 }
 
-#endif  // HP_HAS_TOUCH
+#endif  // HP_HAS_RELAY
