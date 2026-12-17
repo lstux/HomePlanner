@@ -412,7 +412,8 @@ void home(const HpDash& d) {
   } else {
     textMid(0, Y(14), column, "Home", F_LARGE, P->text, P->bg);
   }
-  const bool rabbit = night || afternoon;
+  // Renard et hase en alternance, à chaque minute (l'accueil se redessine alors), routine et étape en cours comprises.
+  const bool rabbit = d.minute >= 0 && d.minute % 2 == 1;
   const int helloY = WIDE ? TABS_Y - F_TINY.height - 4 : 172;
   const hpui::Pose pose = homePose(d, night);
   if (pose != hpui::POSE_NONE) {
