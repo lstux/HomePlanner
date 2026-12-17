@@ -76,7 +76,7 @@ The product name shown in the UI is **Home**. The repository and software projec
 
 **Status:** Accepted
 
-Mascot dialogue, context selection, personality, poses, and visual assets should be data-driven and separate from routine business logic. Existing Slovingo and point-and-click game assets should be audited before creating new assets.
+Mascot dialogue, context selection, personality, poses, and visual assets should be data-driven and separate from routine business logic. Existing character assets should be audited before creating new assets.
 
 ## ADR-010 — Remote access goes through an outbound relay, never an open port
 

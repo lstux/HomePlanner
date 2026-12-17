@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the LVGL 7 assets of the Home watch app (fonts, icon and mascots).
 
-Adapted from the generator of the Slovingo watch app. Fonts cover Basic Latin,
+Fonts cover Basic Latin,
 Latin-1 and Latin Extended-A, derived from DejaVu Sans (free licence).
 
 Usage, from the repository root (needs Pillow and DejaVu Sans):

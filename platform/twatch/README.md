@@ -1,7 +1,7 @@
 # App Home pour la T-Watch 2020
 
 Routine du jour au poignet : étapes à cocher, compte à rebours, renard et lapin, synchronisation
-avec la centrale ESP32-C6. Comme l'app Slovingo, elle se greffe sur le firmware
+avec la centrale ESP32-C6. Elle se greffe sur le firmware
 [T-Watch-2020](https://github.com/lstux/T-Watch-2020) sans le modifier.
 
 **Statut : compilée en CI (v1, v2, v3) ; première version essayée sur une T-Watch 2020, écran « maintenant » pas encore.**

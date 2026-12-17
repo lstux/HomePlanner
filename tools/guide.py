@@ -139,7 +139,7 @@ sec("lier","3 · Relier les téléphones","Le premier téléphone relié à une 
  test("l6","Hors ligne puis retour","Couper le Wi-Fi d'un téléphone, cocher et ajouter un article, rallumer : tout se retrouve sur l'autre."),
  test("l7","Redémarrer la centrale","La débrancher puis rebrancher : les données sont toujours là."),
 ])
-sec("montre","4 · La T-Watch (facultatif)","L'application s'ajoute à ton fork <code>T-Watch-2020</code> : Slovingo reste. Prends l'environnement qui correspond à ta montre, celui que tu utilises pour Slovingo (son README indique <code>t-watch2020-v2</code> ; sinon v1 ou v3).",[
+sec("montre","4 · La T-Watch (facultatif)","L'application s'ajoute à ton fork <code>T-Watch-2020</code>, qui reste intact. Prends l'environnement qui correspond à ta montre (son README indique <code>t-watch2020-v2</code> ; sinon v1 ou v3).",[
  do("wb","Sauvegarder la montre, avant le premier flash",code("pip install esptool","python -m esptool --port <PORT> --baud 921600 read_flash 0 0x1000000 sauvegarde-twatch.bin")),
  do("w0","Flasher depuis le navigateur (ordinateur)",f'<a href="{O}flash/">Page d\'installation</a> : menu « Montre », choisir V1, V2 ou V3, laisser « Erase device » décochée. Si ça marche, saute <i>Préparer et compiler</i> et <i>Envoyer</i> (coche-les).'),
  do("w1","Sinon, en ligne de commande : préparer et compiler",code("pip install platformio","git clone https://github.com/lstux/T-Watch-2020.git","git clone https://github.com/lstux/HomePlanner.git","HomePlanner/platform/twatch/install.sh T-Watch-2020","cd T-Watch-2020","pio run -e t-watch2020-v2")),

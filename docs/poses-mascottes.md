@@ -21,7 +21,7 @@ Elles ne s'affichent que quand tout va bien (début de routine, en avance ou à 
 
 6 conversations ChatGPT (3 thèmes × renard ou hase), chacune avec ses 6 poses. La planche et l'image `content` ne sont jointes qu'une fois, au début de la conversation :
 
-1. Ouvrir une conversation, y joindre la planche des héros du thème (`docs/illustrations/` du dépôt Slovingo correspondant) **et** l'image `<who>-content.png` du thème (`img/mascots/`), puis coller le **prompt d'ouverture** (ci-dessous) ;
+1. Ouvrir une conversation, y joindre la planche des héros du thème **et** l'image `<who>-content.png` du thème, puis coller le **prompt d'ouverture** (ci-dessous) ;
 2. pour chaque pose, coller seulement la ligne de la pose (« Même personnage, nouvelle pose : … ») ;
 3. une image par demande, carrée, fond blanc uni. Relire : mêmes yeux, mêmes oreilles, mêmes couleurs ;
 4. m'envoyer les PNG, nommés `<thème>/<fox|rabbit>-<pose>.png` (ex. `kids/fox-teeth.png`) : je les détoure, les passe en WebP 480 et les liste dans `web/mascots/poses.json`.
@@ -40,9 +40,9 @@ La page des prompts (artefact « Poses des mascottes de Home ») suit cet ordre,
 
 | Thème | Renard (`fox`) | Hase (`rabbit`) |
 |---|---|---|
-| `kids` | l'enfant : renard roux, yeux marron, sweat à capuche bleu, bretelles de sac à dos jaunes | Andrea, 11 ans : hase gris-brun, raie blanche du front au museau, T-shirt vert, sacoche jaune |
+| `kids` | l'enfant : renard roux, yeux marron, sweat à capuche bleu, bretelles de sac à dos jaunes | la hase enfant : hase gris-brun, raie blanche du front au museau, T-shirt vert, sacoche jaune |
 | `friends` | renard roux, yeux bleus, sweat à capuche bleu, sac à dos jaune | hase tachetée gris-brun, raie blanche, T-shirt vert, sacoche jaune |
-| `sk-fr` | Gab, la quarantaine, quelques poils gris aux joues, sweat zippé bleu sur T-shirt blanc, sac à dos aux bretelles jaunes | Andrea adulte, T-shirt vert menthe, sacoche jaune |
+| `roadtrip` | renard adulte, la quarantaine, quelques poils gris aux joues, sweat zippé bleu sur T-shirt blanc, sac à dos aux bretelles jaunes | hase adulte, T-shirt vert menthe, sacoche jaune |
 
 Pour `wake`, `eat` et `teeth`, la tenue habituelle reste (`TENUE` = « Keep the usual clothes. »). Pour `bath`, `pyjama` et `sleep`, elle change (`TENUE` = « Different outfit for this pose, but the face, the fur and the fur colours stay exactly the same. »).
 
