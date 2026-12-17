@@ -9,6 +9,7 @@
 #include "home/sync_service.h"
 #include "board.h"
 #include "peer.h"
+#include "remote.h"
 #include "pairing.h"
 #include "version.h"
 
@@ -464,6 +465,29 @@ void handleRevoke() {
   sendAct(registry.revokeBy(self->id, in["id"] | ""));
 }
 
+// Accès hors de la maison par le relais : l'état pour tout appareil appairé, le réglage pour un admin
+// (et seulement depuis le réseau de la maison : le relais ne transmet pas cette route). Le secret n'est jamais relu.
+void handleRemoteGet() {
+  if (!authorized()) return;
+  StaticJsonDocument<512> doc;
+  doc["ok"] = true;
+  hpRemoteInfoJson(doc.to<JsonObject>());
+  sendJson(200, doc);
+}
+
+void handleRemoteSet() {
+  const hpair::Device* self = authorized();
+  if (!self) return;
+  if (!self->admin) return sendError(403, "forbidden");
+  if (!hpRemoteInfo().supported) return sendError(501, "not_supported");
+  StaticJsonDocument<768> in;
+  const String body = http->arg("plain");
+  if (!body.length() || body.length() > 400 || deserializeJson(in, body)) return sendError(400, "invalid_json");
+  const String url = in["url"] | "", household = in["household"] | "", secret = in["secret"] | "";
+  if (!hpRemoteApply(url, household, secret, false)) return sendError(400, "invalid_remote");
+  handleRemoteGet();
+}
+
 void handleOptions() {
   hpCors(*http);
   http->send(204, "text/plain", "");
@@ -599,6 +623,9 @@ void hpApiRegister(WebServer& server, home::JournaledSyncCore*& journal) {
   server.on("/api/v1/pairing/claim", HTTP_OPTIONS, handleOptions);
   server.on("/api/v1/replica", HTTP_GET, handleReplica);
   server.on("/api/v1/replica/devices", HTTP_GET, handleReplicaDevices);
+  server.on("/api/v1/remote", HTTP_GET, handleRemoteGet);
+  server.on("/api/v1/remote", HTTP_POST, handleRemoteSet);
+  server.on("/api/v1/remote", HTTP_OPTIONS, handleOptions);
   server.on("/api/v1/devices", HTTP_GET, handleDevices);
   server.on("/api/v1/devices", HTTP_OPTIONS, handleOptions);
   server.on("/api/v1/devices/revoke", HTTP_POST, handleRevoke);
