@@ -20,6 +20,7 @@
 #include "api.h"
 #include "peer.h"
 #include "bins.h"
+#include "remote.h"
 #include "update.h"
 #include "env.h"
 #if HP_HAS_TOUCH
