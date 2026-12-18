@@ -27,10 +27,11 @@ const Palette DAY_COLORS = {RGB(243, 245, 239), RGB(255, 255, 255), RGB(36, 59, 
 const Palette NIGHT_COLORS = {RGB(32, 43, 79), RGB(48, 61, 104), RGB(240, 236, 246), RGB(180, 189, 224), RGB(120, 138, 200),
                               RGB(255, 255, 255), RGB(112, 228, 152), RGB(40, 82, 86), RGB(255, 216, 96), RGB(92, 76, 52),
                               RGB(255, 148, 116), RGB(76, 90, 138), RGB(255, 168, 80)};
-// E-paper (16 gris) : fond blanc, cartes gris clair, texte noir ; pas de nuit ni de fond qui suit l'heure.
-[[maybe_unused]] const Palette PAPER_COLORS = {RGB(255, 255, 255), RGB(232, 232, 232), RGB(0, 0, 0), RGB(80, 80, 80), RGB(0, 0, 0),
-                                               RGB(255, 255, 255), RGB(0, 0, 0), RGB(208, 208, 208), RGB(0, 0, 0), RGB(200, 200, 200),
-                                               RGB(0, 0, 0), RGB(176, 176, 176), RGB(64, 64, 64)};
+// E-paper (16 gris) : tout le texte en noir sur blanc, cartes blanches cerclées de noir (card), un gris clair seulement pour
+// ce qui est fait ou à faire tout de suite ; pas de nuit ni de fond qui suit l'heure.
+[[maybe_unused]] const Palette PAPER_COLORS = {RGB(255, 255, 255), RGB(255, 255, 255), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
+                                               RGB(255, 255, 255), RGB(0, 0, 0), RGB(224, 224, 224), RGB(0, 0, 0), RGB(212, 212, 212),
+                                               RGB(0, 0, 0), RGB(150, 150, 150), RGB(0, 0, 0)};
 const Palette* P = &DAY_COLORS;
 Palette live;           // palette du moment : celle du jour ou de la nuit, avec un fond qui suit l'heure et le ciel
 bool nightNow = false;  // la palette de nuit est active
@@ -111,7 +112,15 @@ void textLeft(int x, int y, int width, const std::string& text, const HpFont& fo
 void textMid(int x, int y, int width, const std::string& text, const HpFont& font, uint16_t fg, uint16_t bg) {
   drawTextIn(x, width, y, shorten(text, font, width).c_str(), font, fg, bg);
 }
-void card(int x, int y, int w, int h, uint16_t color) { drawRound(x, y, w, h, 9, color, P->bg); }
+void card(int x, int y, int w, int h, uint16_t color) {
+#ifdef HP_EPAPER
+  // Contour noir de 2 pixels : sans couleurs, c'est lui qui sépare les cartes du fond blanc.
+  drawRound(x, y, w, h, 9, P->text, P->bg);
+  drawRound(x + 2, y + 2, w - 4, h - 4, 7, color, P->text);
+#else
+  drawRound(x, y, w, h, 9, color, P->bg);
+#endif
+}
 // Liseré de couleur sur le bord gauche d'une carte : un repère de ce qu'elle montre.
 void accent(int x, int y, int h, uint16_t color) { drawRect(x, y + 7, HD ? 6 : X(4) > 3 ? X(4) : 3, h - 14, color); }
 uint16_t skyTint(hpui::Sky sky);

@@ -26,15 +26,17 @@ bool touchSeen = false;
 wl_handle_t wear = WL_INVALID_HANDLE;
 bool storageOk = false;
 
-// Gris sur 4 bits (0 noir, 15 blanc) d'une couleur RGB565. Les tons moyens sont assombris (gamma 1,6) : les couleurs pâles
-// de l'interface (icônes météo, accents) restent lisibles en gris, le blanc reste blanc.
+// Gris sur 4 bits (0 noir, 15 blanc) d'une couleur RGB565. Les tons moyens sont nettement assombris (gamma 2,2) : sur l'écran
+// réel, les mascottes et les icônes en couleurs pâles sortaient délavées ; le blanc reste blanc.
 uint8_t levels[256];
 void buildLevels() {
-  for (int v = 0; v < 256; ++v) levels[v] = static_cast<uint8_t>(powf(v / 255.0f, 1.6f) * 15.0f + 0.5f);
+  for (int v = 0; v < 256; ++v) levels[v] = static_cast<uint8_t>(powf(v / 255.0f, 2.2f) * 15.0f + 0.5f);
 }
 inline uint8_t grey(uint16_t c) {
+  // 5 et 6 bits étendus à 8 (31 -> 255, et non 248) : le blanc donne bien le niveau 15, le fond n'est plus gris clair.
   const uint32_t r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
-  const uint32_t y = (r * 8 * 77 + g * 4 * 150 + b * 8 * 29) >> 8;  // 0..255 (poids 0,30 0,59 0,11)
+  const uint32_t r8 = (r << 3) | (r >> 2), g8 = (g << 2) | (g >> 4), b8 = (b << 3) | (b >> 2);
+  const uint32_t y = (r8 * 77 + g8 * 150 + b8 * 29) >> 8;  // 0..255 (poids 0,30 0,59 0,11)
   return levels[y > 255 ? 255 : y];
 }
 

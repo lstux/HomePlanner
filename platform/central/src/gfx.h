@@ -1,6 +1,7 @@
 // Couleurs de la centrale : un thème clair le jour, bleu nuit le soir.
 #pragma once
 #include <stdint.h>
+#include "board_config.h"  // HP_EPAPER : thème unique noir sur blanc
 #define RGB(r,g,b) ((uint16_t)((((r)&0xF8)<<8)|(((g)&0xFC)<<3)|((b)>>3)))
 
 struct HpTheme {
@@ -14,6 +15,14 @@ constexpr HpTheme HP_NIGHT = {RGB(36,45,82), RGB(244,238,255), RGB(180,188,220),
 // Nuit de 20 h à 7 h ; minute : depuis minuit, -1 tant que l'heure est inconnue (thème de jour).
 constexpr int HP_NIGHT_FROM = 20 * 60, HP_NIGHT_TO = 7 * 60;
 inline bool hpIsNight(int minute) { return minute >= 0 && (minute >= HP_NIGHT_FROM || minute < HP_NIGHT_TO); }
+// E-paper : noir sur blanc, un seul thème (pas de nuit) ; les gris clairs servent de fond aux boutons et aux disques.
+constexpr HpTheme HP_PAPER = {RGB(255,255,255), RGB(0,0,0), RGB(0,0,0), RGB(0,0,0), RGB(0,0,0), RGB(0,0,0),
+                              RGB(0,0,0), RGB(160,160,160), RGB(224,224,224), RGB(232,232,232), RGB(232,232,232), 100};
+#ifdef HP_EPAPER
+inline const HpTheme* hp_theme = &HP_PAPER;
+inline void hpSetNight(bool) {}
+#else
 inline const HpTheme* hp_theme = &HP_DAY;
 inline void hpSetNight(bool night) { hp_theme = night ? &HP_NIGHT : &HP_DAY; }
+#endif
 inline const HpTheme& hpTheme() { return *hp_theme; }
