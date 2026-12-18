@@ -192,6 +192,52 @@ def main_wide():
     print(f"{len(chunks)} icônes, {total} octets")
 
 
+MONO_POSES = ["content", "bravo", "think", "comfort", "wake", "eat", "teeth", "bath", "pyjama", "sleep"]
+
+
+def mono_picture(picture, size, threshold=110):
+    """Silhouette blanche sur fond noir (écran OLED 1 bit) : pixels clairs allumés, contours et fond éteints."""
+    from PIL import ImageOps
+    alpha = picture.getchannel("A").point(lambda a: 255 if a > 40 else 0)
+    picture = picture.crop(alpha.getbbox())
+    picture.thumbnail((size, size), Image.LANCZOS)
+    grey = ImageOps.autocontrast(picture.convert("L"))
+    lit = grey.point(lambda v: 255 if v > threshold else 0)
+    shape = picture.getchannel("A").point(lambda a: 255 if a > 128 else 0)
+    lit = Image.composite(lit, Image.new("L", lit.size, 0), shape)
+    canvas = Image.new("L", (size, size), 0)
+    canvas.paste(lit, ((size - lit.width) // 2, (size - lit.height) // 2))
+    return canvas
+
+
+def encode_mono(name, picture):
+    """Deux couleurs : 0 transparent (éteint), 1 blanc (allumé). Même format que les autres images (palette + RLE)."""
+    data = rle(bytes(1 if v else 0 for v in picture.tobytes()))
+    ident = name.replace("-", "_")
+    return (f"static const uint16_t {ident}_palette[] = {{0x0000, 0xffff}};\n"
+            f"static const uint8_t {ident}_alpha[] = {{0, 255}};\n"
+            f"static const uint8_t {ident}_data[] = {{\n{array([str(b) for b in data], 24)}}};\n"
+            f"static const HpImage img_{ident} = {{{picture.width}, {picture.height}, {ident}_palette, {ident}_alpha, {ident}_data, {len(data)}}};\n"), len(data)
+
+
+def main_mono():
+    """Écran OLED 128x64 (ESP32-C3) : mascottes en 48 px et ciel en 24 px, en 1 bit ; fichier à part (images_mono.h)."""
+    chunks, total = [], 0
+    for who in ("fox", "rabbit"):
+        for pose in MONO_POSES:
+            picture = Image.open(MASCOTS / "kids" / f"{who}-{pose}.webp").convert("RGBA")
+            text, size = encode_mono(f"mono-{who}-{pose}", mono_picture(picture, 48))
+            chunks.append(text)
+            total += size
+    for kind in SKIES:
+        text, size = encode_mono(f"mono-sky-{kind}", mono_picture(weather_icon(kind).convert("RGBA"), 24, 60))
+        chunks.append(text)
+        total += size
+    target = HERE.parent / "src" / "images_mono.h"
+    target.write_text("// Généré par « python3 tools/gen_images.py mono » : ne pas modifier à la main.\n#pragma once\n#include \"draw.h\"\n\n" + "\n".join(chunks))
+    print(f"{len(chunks)} images 1 bit, {total} octets")
+
+
 def main():
     chunks, total = [], 0
     for name in NAMES:
@@ -218,4 +264,4 @@ def main():
 
 if __name__ == "__main__":
     import sys
-    main_poses() if sys.argv[1:] == ["poses"] else main_tabs() if sys.argv[1:] == ["tabs"] else main_wide() if sys.argv[1:] == ["wide"] else main()
+    main_mono() if sys.argv[1:] == ["mono"] else main_poses() if sys.argv[1:] == ["poses"] else main_tabs() if sys.argv[1:] == ["tabs"] else main_wide() if sys.argv[1:] == ["wide"] else main()

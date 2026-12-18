@@ -8,7 +8,7 @@
 void lcdBlit(int x, int y, int w, int h, const uint16_t* pixels);
 
 // Écrans à rafraîchissement lent (e-paper) : le dessin est fini, à montrer. Les autres écrans affichent au fil du dessin.
-#ifdef HP_EPAPER
+#if defined(HP_EPAPER) || defined(HP_MONO)
 void lcdPresent();
 #else
 inline void lcdPresent() {}

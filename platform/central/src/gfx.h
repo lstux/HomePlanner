@@ -18,7 +18,13 @@ inline bool hpIsNight(int minute) { return minute >= 0 && (minute >= HP_NIGHT_FR
 // E-paper : noir sur blanc, un seul thème (pas de nuit) ; les gris clairs servent de fond aux boutons et aux disques.
 constexpr HpTheme HP_PAPER = {RGB(255,255,255), RGB(0,0,0), RGB(0,0,0), RGB(0,0,0), RGB(0,0,0), RGB(0,0,0),
                               RGB(0,0,0), RGB(160,160,160), RGB(224,224,224), RGB(232,232,232), RGB(232,232,232), 100};
-#ifdef HP_EPAPER
+// OLED 1 bit : blanc sur noir ; ce qui doit rester éteint (pistes, disques) est noir.
+constexpr HpTheme HP_MONO_THEME = {RGB(0,0,0), RGB(255,255,255), RGB(255,255,255), RGB(255,255,255), RGB(255,255,255),
+                                   RGB(255,255,255), RGB(255,255,255), RGB(0,0,0), RGB(0,0,0), RGB(0,0,0), RGB(0,0,0), 100};
+#if defined(HP_MONO)
+inline const HpTheme* hp_theme = &HP_MONO_THEME;
+inline void hpSetNight(bool) {}
+#elif defined(HP_EPAPER)
 inline const HpTheme* hp_theme = &HP_PAPER;
 inline void hpSetNight(bool) {}
 #else

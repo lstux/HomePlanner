@@ -22,7 +22,7 @@ void lcdBlit(int x, int y, int w, int h, const uint16_t* p) {
   for (int row = 0; row < h; ++row) memcpy(&frame[y + row][x], p + row * w, w * 2);
 }
 
-#ifdef HP_EPAPER
+#if defined(HP_EPAPER) || defined(HP_MONO)
 void lcdPresent() {}
 #endif
 
@@ -217,7 +217,7 @@ static void testLife() {
   hpScreenRoutine(8 * 60 + 1, v); save("routine-finie");
   // Étape finale à nom long (coupée proprement, avec l'heure) et pose de l'étape en cours.
   v.done = false;
-  v.name = "Gaby";
+  v.name = "Camille";
   v.target = "Chaussures et manteau";
   v.target_minute = 8 * 60 + 22;
   v.slack = 10 * 60;
@@ -551,7 +551,7 @@ int main(int argc, char** argv) {
   hpScreenRoutine(20 * 60 + 12, v); save("nuit-routine");
 #endif
   hpSetNight(false);
-#if LCD_W > LCD_H
+#if LCD_W > LCD_H && !defined(HP_MONO)  // l'OLED 128x64 n'est pas tactile
   assert(hpTapZone(hpui::INFO, false, 40*LCD_W/320, 210*LCD_H/240) == hpui::TAP_CODE);
   assert(hpTapZone(hpui::FAULT, false, 160*LCD_W/320, 235*LCD_H/240) == hpui::TAP_SCREEN_OFF);
   assert(hpTapZone(hpui::INFO, false, 300*LCD_W/320, 210*LCD_H/240) == hpui::TAP_ELSEWHERE);

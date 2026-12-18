@@ -16,6 +16,12 @@ bool sdMounted();
 #ifdef HP_CAN_FLIP
 void boardFlip(bool flipped);    // retourne l'écran de 180° (le toucher suit)
 #endif
+#ifdef HP_PIN_CONFIG
+void boardPinsCommand(const String& line);  // commande série « pins » : montre ou change les broches (cartes au câblage libre)
+#endif
+#ifdef HP_AUX_KEYS
+int boardKeys();  // boutons retour (1), haut (2), bas (4) relâchés depuis l'appel précédent
+#endif
 #ifdef HP_EPAPER
 bool boardTouchPresent();        // un panneau tactile répond sur le connecteur (cartes où il est optionnel)
 #endif
