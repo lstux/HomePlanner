@@ -11,7 +11,6 @@
 #define HP_HAS_TOUCH 0
 #define HP_NO_LARGE_FONT 1 // 4 Mo de flash comme la C6 : pas la grande police
 #define HP_HAS_RELAY 1     // accès à distance par le relais
-#define HP_CAN_FLIP 1      // écran retourné de 180° (dans lcdBlit)
 #define HP_AUX_KEYS 1      // boutons retour, haut, bas : boardKeys()
 #define SD_MOUNT "/sd"
 #define HP_PIN_CONFIG 1    // broches réglables à l'exécution (commande série « pins »)

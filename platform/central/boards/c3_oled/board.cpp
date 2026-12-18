@@ -14,7 +14,7 @@ HpPins pins = {HP_DEFAULT_SDA, HP_DEFAULT_SCL, HP_DEFAULT_SD_SCK, HP_DEFAULT_SD_
                HP_DEFAULT_KEY_OK, HP_DEFAULT_KEY_BACK, HP_DEFAULT_KEY_UP, HP_DEFAULT_KEY_DOWN, HP_DEFAULT_OLED_ADDR};
 bool pinsLoaded = false;
 uint8_t fb[LCD_W * LCD_H / 8];  // une page = 8 lignes ; un octet = une colonne de 8 pixels (bit 0 en haut)
-bool oledOk = false, dirty = false, flipped = false, asleep = false;
+bool oledOk = false, dirty = false, asleep = false;
 sdmmc_card_t* card = nullptr;
 
 struct Field {
@@ -104,11 +104,7 @@ void lcdBlit(int x, int y, int w, int h, const uint16_t* pixels) {
       const uint16_t c = pixels[row * w + col];
       // Allumé si assez clair (texte lissé compris) : luminance sur 0..63.
       const int luma = (((c >> 11) & 31) * 2 * 30 + ((c >> 5) & 63) * 59 + (c & 31) * 2 * 11) / 100;
-      int px = x + col, py = y + row;
-      if (flipped) {
-        px = LCD_W - 1 - px;
-        py = LCD_H - 1 - py;
-      }
+      const int px = x + col, py = y + row;
       uint8_t& cell = fb[(py >> 3) * LCD_W + px];
       const uint8_t bit = static_cast<uint8_t>(1 << (py & 7));
       if (luma >= 24) cell |= bit;
@@ -169,8 +165,6 @@ bool boardInit() {
   Serial.printf("[OLED] SH1106 ready at 0x%02X (SDA %d, SCL %d)\n", pins.addr, pins.sda, pins.scl);
   return true;
 }
-
-void boardFlip(bool value) { flipped = value; }
 
 // Boutons retour, haut, bas : ceux relâchés depuis l'appel précédent (bits 1, 2, 4). Un bouton ne compte qu'après avoir été vu
 // au repos, et seulement s'il a été tenu au moins 40 ms (rebonds).
