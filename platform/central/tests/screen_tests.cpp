@@ -334,7 +334,7 @@ static void testDash() {
   d.bins = BINS_NONE;
   d.tab = dash::AGENDA;
   assert(hpDashDraw(d) == 0); save("agenda");
-  for (int i = 0; i < 6; ++i) d.agenda.push_back({"jeu. 10 déc.", {{"Rendez-vous " + std::to_string(i), "10:00", 0xddd0ff}}});
+  for (int i = 0; i < (LCD_W >= 900 ? 14 : 6); ++i) d.agenda.push_back({"jeu. 10 déc.", {{"Rendez-vous " + std::to_string(i), "10:00", 0xddd0ff}}});
   assert(hpDashDraw(d) == 0 && find(ACT_PAGE, 1)); save("agenda-pages");
   d.page = 99;
   assert(hpDashDraw(d) > 0); save("agenda-fin");
@@ -342,11 +342,12 @@ static void testDash() {
 
   d.tab = dash::SHOPPING;
   assert(hpDashDraw(d) == 0); save("courses");
-  const bool wide = LCD_W >= 400;  // 480x320 : deux colonnes, cinq rangées (quatre avec les pages) ; 480x270 : quatre (trois)
+  const bool wide = LCD_W >= 400;  // 480x320 : deux colonnes, cinq rangées (quatre avec les pages) ; 960x540 : trois colonnes, huit (sept)
   if (wide) {
     // Rangées sans pager : de la place jusqu'aux onglets ; avec pager : sous le pager (mêmes calculs que screen_dash.cpp).
-    const int tabsY = LCD_H - (LCD_H < 300 ? 52 : 56), pagerY = tabsY - 34 - 3;
-    const int full = 2 * ((tabsY - 4) / 46), paged = 2 * ((pagerY - 6) / 46);
+    const bool hd = LCD_W >= 900;
+    const int tabsY = LCD_H - (hd ? 62 : 56), pagerY = tabsY - (hd ? 50 : 34) - 3, step = hd ? 58 : 46, cols = hd ? 3 : 2;
+    const int full = cols * ((tabsY - 4) / step), paged = cols * ((pagerY - 6) / step);
     const int have = static_cast<int>(d.shopping.size());
     hpDashDraw(d);
     if (have <= full) assert(find(ACT_ITEM, have - 1) && !find(ACT_PAGE, 1));
@@ -379,12 +380,14 @@ static void testDash() {
   d.routine.columns[1].gauge = "C'est l'heure"; d.routine.columns[1].percent = -100; d.routine.columns[1].tone = 2;
   d.live = true;
   assert(hpDashDraw(d) == 0); save("routine");
-  assert(find(ACT_STEP, 0, 0) && find(ACT_STEP, 0, 2) && (wide ? find(ACT_STEP, 0, 3) : !find(ACT_STEP, 0, 3)) && find(ACT_STEP, 1, 1) && find(ACT_PAGE, 1));
+  assert(find(ACT_STEP, 0, 0) && find(ACT_STEP, 0, 2) && (wide ? find(ACT_STEP, 0, 3) : !find(ACT_STEP, 0, 3)) && find(ACT_STEP, 1, 1));
+  const bool threeAcross = LCD_W >= 900;  // 960x540 : les trois enfants sur la même page
+  assert(threeAcross ? find(ACT_STEP, 2, 0) && !find(ACT_PAGE, 1) : find(ACT_PAGE, 1));
   d.bins = BINS_DUE;
   hpDashDraw(d); save("routine-poubelles");
   assert(hpDashHit(290*LCD_W/320, 10*LCD_H/240).action == ACT_BINS);
   d.page = 1;
-  assert(hpDashDraw(d) == 1 && find(ACT_STEP, 2, 0)); save("routine-3e");
+  assert(hpDashDraw(d) == (threeAcross ? 0u : 1u) && find(ACT_STEP, 2, 0)); save("routine-3e");
   d.routine.columns.resize(1); d.page = 0; d.live = false; d.bins = BINS_NONE;
   hpDashDraw(d); save("routine-seul");
 
@@ -455,14 +458,15 @@ static void testDash() {
   const std::string basic = hpDashSignature(d);
   d.page = 0;
   assert(hpDashDraw(d) == 0); save("meteo-complete");
-  assert(find(ACT_PAGE, 1));
+  const bool onePage = LCD_W >= 900;  // 960x540 : tout sur une seule page
+  assert(onePage ? !find(ACT_PAGE, 1) : find(ACT_PAGE, 1));
   d.page = 1;
-  assert(hpDashDraw(d) == 1); save("meteo-complete-jours");
+  assert(hpDashDraw(d) == (onePage ? 0u : 1u)); save("meteo-complete-jours");
   d.env.known = true; d.env.tenths = 213; d.env.humidity = 48; d.env.pressure = 1012;
   hpDashDraw(d); save("meteo-complete-maison");
   d.env = HpEnv();
   d.page = 7;
-  assert(hpDashDraw(d) == 1);  // ramenée dans les bornes
+  assert(hpDashDraw(d) == (onePage ? 0u : 1u));  // ramenée dans les bornes
   d.page = 0;
   hpSetNight(true);
   d.minute = 22 * 60;

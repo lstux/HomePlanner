@@ -1,8 +1,9 @@
 // LilyGo T5 4,7" e-paper : écran ED047TC1 (960x540, 16 gris) piloté par epdiy, boutons, journal sur une partition FAT de la flash.
-// Le tronc commun dessine une vue de 480x270 (RGB565) ; chaque pixel devient un carré de 2x2 dans le tampon de l'écran
-// (4 bits par pixel). lcdPresent() envoie ensuite à l'écran ce qui a changé : une mise à jour dure une à deux secondes.
+// Le tronc commun dessine en RGB565 ; chaque pixel devient un gris de 4 bits dans le tampon de l'écran (deux pixels par octet,
+// le pixel impair dans les 4 bits de poids fort, comme epd_draw_pixel). lcdPresent() envoie ensuite à l'écran ce qui a changé : une mise à jour dure une à deux secondes.
 #include "board.h"
 #include <Wire.h>
+#include <math.h>
 #include <string.h>
 #include "draw.h"
 #include "gfx.h"
@@ -13,8 +14,8 @@
 #include "wear_levelling.h"
 
 namespace {
-constexpr int kStride = PANEL_W / 2;            // octets par ligne du tampon : deux pixels par octet
-constexpr size_t kBytes = static_cast<size_t>(kStride) * PANEL_H;
+constexpr int kStride = LCD_W / 2;              // octets par ligne du tampon : deux pixels par octet
+constexpr size_t kBytes = static_cast<size_t>(kStride) * LCD_H;
 constexpr int kTemperature = 20;                // pas de capteur sur la carte : température de la pièce supposée
 constexpr int kClearEvery = 60;                 // un effacement complet (qui clignote) toutes les 60 mises à jour : efface les images rémanentes
 EpdiyHighlevelState hl;
@@ -25,11 +26,16 @@ bool touchSeen = false;
 wl_handle_t wear = WL_INVALID_HANDLE;
 bool storageOk = false;
 
-// Gris sur 4 bits (0 noir, 15 blanc) d'une couleur RGB565.
+// Gris sur 4 bits (0 noir, 15 blanc) d'une couleur RGB565. Les tons moyens sont assombris (gamma 1,6) : les couleurs pâles
+// de l'interface (icônes météo, accents) restent lisibles en gris, le blanc reste blanc.
+uint8_t levels[256];
+void buildLevels() {
+  for (int v = 0; v < 256; ++v) levels[v] = static_cast<uint8_t>(powf(v / 255.0f, 1.6f) * 15.0f + 0.5f);
+}
 inline uint8_t grey(uint16_t c) {
   const uint32_t r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
   const uint32_t y = (r * 8 * 77 + g * 4 * 150 + b * 8 * 29) >> 8;  // 0..255 (poids 0,30 0,59 0,11)
-  return static_cast<uint8_t>(y >> 4);
+  return levels[y > 255 ? 255 : y];
 }
 
 void probeTouch() {
@@ -60,22 +66,20 @@ void lcdBlit(int x, int y, int w, int h, const uint16_t* pixels) {
   if (!fb || w < 1 || h < 1 || x < 0 || y < 0 || x + w > LCD_W || y + h > LCD_H) return;
   for (int row = 0; row < h; ++row) {
     const uint16_t* source = pixels + row * w;
-    // Deux lignes de l'écran par ligne de la vue ; une colonne de la vue = un octet (deux pixels identiques).
-    int top = 2 * (y + row);
-    if (flipped) top = PANEL_H - 2 - top;
-    uint8_t* a = fb + static_cast<size_t>(top) * kStride;
-    uint8_t* b = a + kStride;
+    const int py = flipped ? LCD_H - 1 - (y + row) : y + row;
+    uint8_t* line = fb + static_cast<size_t>(py) * kStride;
     for (int col = 0; col < w; ++col) {
-      const uint8_t pair = static_cast<uint8_t>(grey(source[col]) * 0x11);
-      const int index = flipped ? kStride - 1 - (x + col) : x + col;
-      a[index] = pair;
-      b[index] = pair;
+      const int px = flipped ? LCD_W - 1 - (x + col) : x + col;
+      uint8_t& cell = line[px >> 1];
+      const uint8_t level = grey(source[col]);
+      cell = (px & 1) ? static_cast<uint8_t>((cell & 0x0F) | (level << 4)) : static_cast<uint8_t>((cell & 0xF0) | level);
     }
   }
   dirty = true;
 }
 
 bool boardInit() {
+  buildLevels();
   epd_init(&epd_board_lilygo_t5_47, &ED047TC1, EPD_LUT_1K);
   hl = epd_hl_init(EPD_BUILTIN_WAVEFORM);
   fb = epd_hl_get_framebuffer(&hl);

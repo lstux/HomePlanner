@@ -39,6 +39,9 @@ struct HpFont {
   uint8_t height;
 };
 extern const HpFont hp_font_tiny, hp_font_small, hp_font_medium, hp_font_large, hp_font_clock, hp_font_digits;  // clock, digits : chiffres et « : »
+#if LCD_W >= 900
+extern const HpFont hp_font_xl, hp_font_xxl, hp_font_huge;  // écran 960x540 (fonts_hd.cpp) ; huge : chiffres et « : »
+#endif
 
 // Fond d'une image : un disque (bord lissé) sur la couleur de l'écran. radius 0 : pas de disque.
 struct HpDisc {
