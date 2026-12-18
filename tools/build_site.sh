@@ -56,6 +56,7 @@ central lilygo-t-hmi flash/thmi "Home - centrale T-HMI" ESP32-S3 0
 central onx3248g035 flash/onx3248 "Home - centrale ONX3248G035" ESP32-S3 0
 # ESP32 classique : le bootloader est à 0x1000 (4096), pas à 0 comme sur les S3 et C6.
 central lilygo-t5 flash/t5 "Home - centrale LilyGo T5 4.7" ESP32 4096
+central c3-oled flash/c3 "Home - centrale ESP32-C3 OLED" ESP32-C3 0
 # Montre : fichiers préparés par tools/watch_flash.py, un dossier par version.
 mkdir -p _site/flash/watch
 if [ -d _watch ]; then

@@ -1,6 +1,6 @@
 // Écrans en portrait (écran plus haut que large).
 #include "board_config.h"
-#if LCD_H >= LCD_W
+#if LCD_H >= LCD_W && !defined(HP_MONO)
 #include "screen_common.h"
 #include <string.h>
 

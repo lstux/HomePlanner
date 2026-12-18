@@ -1,7 +1,7 @@
 // Écrans en paysage (320x240) hors tableau de bord : démarrage, infos et appairage (mascotte à gauche, texte à droite ;
 // boutons si l'écran est tactile). L'accueil et les onglets sont dans screen_dash.cpp.
 #include "board_config.h"
-#if LCD_W > LCD_H
+#if LCD_W > LCD_H && !defined(HP_MONO)
 #include "screen_common.h"
 #include <string.h>
 
