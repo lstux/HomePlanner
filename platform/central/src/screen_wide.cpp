@@ -94,7 +94,7 @@ void hpScreenPairing(const char* key) {
   right(SY(84), "Tape ce code :", t.text, F_SMALL);
   right(SY(110), key, t.accent);
   right(SY(160), "ou appuie", t.muted, F_SMALL);
-  right(SY(180), "sur BOOT", t.muted, F_SMALL);
+  right(SY(180), "sur " HP_BUTTON_NAME, t.muted, F_SMALL);
 }
 
 #endif
