@@ -38,7 +38,14 @@ struct HpFont {
   const uint8_t* bits;
   uint8_t height;
 };
-extern const HpFont hp_font_tiny, hp_font_small, hp_font_medium, hp_font_large, hp_font_clock, hp_font_digits;  // clock, digits : chiffres et « : »
+extern const HpFont hp_font_tiny, hp_font_small, hp_font_medium, hp_font_large, hp_font_clock, hp_font_digits;
+// La plus grande police de texte de la carte : la grande (21 Ko), sauf là où le firmware manque de place (HP_NO_LARGE_FONT,
+// Waveshare C6) : la moyenne. Rien d'autre ne doit nommer hp_font_large, sinon elle revient dans le firmware.
+#ifdef HP_NO_LARGE_FONT
+#define HP_FONT_BIG hp_font_medium
+#else
+#define HP_FONT_BIG hp_font_large
+#endif  // clock, digits : chiffres et « : »
 #if LCD_W >= 900
 extern const HpFont hp_font_xl, hp_font_xxl, hp_font_huge;  // écran 960x540 (fonts_hd.cpp) ; huge : chiffres et « : »
 #endif

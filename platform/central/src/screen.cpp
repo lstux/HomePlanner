@@ -7,7 +7,7 @@
 namespace {
 constexpr int MIDDLE = LCD_W / 2;
 void line(int y, const char* text, const HpFont& font, uint16_t fg) { drawText(y, text, font, fg, hpTheme().bg); }
-void fit(int y, const char* text, uint16_t fg, const HpFont& largest = hp_font_large) { drawFitIn(0, LCD_W, y, text, fg, largest); }
+void fit(int y, const char* text, uint16_t fg, const HpFont& largest = HP_FONT_BIG) { drawFitIn(0, LCD_W, y, text, fg, largest); }
 }  // namespace
 
 void hpScreenMessage(const char* title, const char* detail) {
@@ -65,7 +65,7 @@ void hpScreenInfo(const HpStatus& s) {
 void hpScreenPairing(const char* key) {
   const HpTheme& t = hpTheme();
   drawFill(t.bg);
-  line(10, "Appairage", hp_font_large, t.accent);
+  line(10, "Appairage", HP_FONT_BIG, t.accent);
   drawBadge(MIDDLE, 134, 80, t.mascotDisc, img_fox_content);
   line(226, "Tape ce code :", hp_font_small, t.text);
   fit(250, key, t.accent);
@@ -79,7 +79,7 @@ void hpScreenIdle(const HpHome& home) {
   // Le renard et le lapin se relaient chaque minute.
   drawBadge(MIDDLE, 106, 83, t.mascotDisc, minute >= 0 && minute % 2 ? img_rabbit_content : img_fox_content);
   if (minute < 0) {
-    line(224, "Home", hp_font_large, t.text);
+    line(224, "Home", HP_FONT_BIG, t.text);
     return;
   }
   char text[16];
