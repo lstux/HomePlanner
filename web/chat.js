@@ -161,7 +161,8 @@ export function initChat(app, onUnread) {
       const refused = await exchange(state, app.central.request, Math.floor(Date.now() / 1000));
       problem = refused.length ? "Un message n'a pas pu être envoyé (refusé par la centrale)." : "";
     } catch (error) {
-      problem = error.status === 404 ? "La centrale doit être mise à jour pour la messagerie." : state.outbox.length ? "Hors connexion : envoi dès que possible." : "";
+      problem = error.status === 404 ? "La centrale doit être mise à jour pour la messagerie."
+        : error.status === 501 ? "Cette centrale (Waveshare C6) n'a pas la place pour la messagerie : il faut une autre centrale principale." : state.outbox.length ? "Hors connexion : envoi dès que possible." : "";
     } finally { busy = false; save(); render(); }
   }
 

@@ -7,6 +7,13 @@
 //   {"s":14,"t":"r","c":"foyer","a":"m1","u":"<id du dernier message lu>","at":…} accusé de lecture
 // En mémoire : la dernière séquence et les messages supprimés (peu nombreux). Le reste est relu dans le fichier à la demande.
 #pragma once
+#ifdef ARDUINO
+#include "board_config.h"
+#endif
+// Messagerie présente sur la carte ? La Waveshare C6 n'a pas la place dans son emplacement de firmware (HP_HAS_MESSAGES 0).
+#ifndef HP_HAS_MESSAGES
+#define HP_HAS_MESSAGES 1
+#endif
 #include <stdint.h>
 #include <set>
 #include <string>

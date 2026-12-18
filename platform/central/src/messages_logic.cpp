@@ -1,5 +1,7 @@
 #include "messages_logic.h"
 
+#if HP_HAS_MESSAGES
+
 #include <ArduinoJson.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -302,3 +304,5 @@ bool Store::purge(int64_t now) {
 }
 
 }  // namespace hpmsg
+
+#endif  // HP_HAS_MESSAGES

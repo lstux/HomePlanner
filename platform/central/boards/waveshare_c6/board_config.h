@@ -7,6 +7,7 @@
 #define LCD_W 172
 #define LCD_H 320
 #define HP_HAS_TOUCH 0
+#define HP_HAS_MESSAGES 0  // pas la place : les routes de la messagerie répondent 501
 #define HP_HAS_RELAY 1  // essai : le client du relais tient-il dans le firmware de la C6 ?
 #define HP_PIN_BUTTON 9
 #define SD_MOUNT "/sd"

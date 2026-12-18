@@ -494,6 +494,7 @@ void handleOptions() {
   http->send(204, "text/plain", "");
 }
 
+#if HP_HAS_MESSAGES
 // Messagerie du foyer (ADR-011) : un fichier à part sur la carte (ou la partition de la T5), à côté du journal.
 hpmsg::Store messages(std::string(SD_MOUNT) + "/home/messages.jsonl");
 
@@ -573,15 +574,27 @@ void handleMessagesRead() {
   sendMessageResult(messages.read(who, in["conv"] | "", in["upto"] | "", static_cast<int64_t>(time(nullptr))));
 }
 
+#else
+// Pas de messagerie sur cette carte : les routes existent et le disent (501), l'application l'explique.
+void handleMessagesGet() {
+  if (authorized()) sendError(501, "not_supported");
+}
+void handleMessagesPost() { handleMessagesGet(); }
+void handleMessagesDelete() { handleMessagesGet(); }
+void handleMessagesRead() { handleMessagesGet(); }
+#endif
+
 }  // namespace
 
 // Une fois par heure, depuis loop() : retire ce qui a plus de 30 jours.
 void hpMessagesMaintain() {
+#if HP_HAS_MESSAGES
   static uint32_t last = 0;
   if (last && millis() - last < 3600000UL) return;
   last = millis();
   if (!messages.ready() && (!sdMounted() || !messages.open())) return;
   if (messages.purge(static_cast<int64_t>(time(nullptr)))) Serial.println("[MESSAGES] purged messages older than 30 days");
+#endif
 }
 
 void hpCors(WebServer& server) {
