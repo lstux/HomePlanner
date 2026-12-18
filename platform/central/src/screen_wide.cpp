@@ -29,6 +29,7 @@ void hpScreenMessage(const char* title, const char* detail) {
   right(SY(54), "HomePlanner", t.accent, F_MEDIUM);
   right(SY(104), title, t.text, F_MEDIUM);
   if (detail) right(SY(144), detail, t.muted, F_SMALL);
+  lcdPresent();
 }
 
 void hpScreenInfo(const HpStatus& s) {

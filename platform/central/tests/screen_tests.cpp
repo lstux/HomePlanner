@@ -22,6 +22,10 @@ void lcdBlit(int x, int y, int w, int h, const uint16_t* p) {
   for (int row = 0; row < h; ++row) memcpy(&frame[y + row][x], p + row * w, w * 2);
 }
 
+#ifdef HP_EPAPER
+void lcdPresent() {}
+#endif
+
 static std::string out;
 static void save(const char* name) {
   if (out.empty()) return;
@@ -338,15 +342,20 @@ static void testDash() {
 
   d.tab = dash::SHOPPING;
   assert(hpDashDraw(d) == 0); save("courses");
-  const bool wide = LCD_W >= 400;  // 480x320 : deux colonnes, cinq rangées (quatre avec les pages)
+  const bool wide = LCD_W >= 400;  // 480x320 : deux colonnes, cinq rangées (quatre avec les pages) ; 480x270 : quatre (trois)
   if (wide) {
-    // Dix articles tiennent sur une page (10) : on en ajoute pour passer en pages de huit.
-    assert(hpDashDraw(d) == 0 && find(ACT_ITEM, 9) && !find(ACT_PAGE, 1));
-    for (int i = 10; i < 20; ++i) d.shopping.push_back({std::to_string(i), "Article " + std::to_string(i), false});
+    // Rangées sans pager : de la place jusqu'aux onglets ; avec pager : sous le pager (mêmes calculs que screen_dash.cpp).
+    const int tabsY = LCD_H - (LCD_H < 300 ? 52 : 56), pagerY = tabsY - 34 - 3;
+    const int full = 2 * ((tabsY - 4) / 46), paged = 2 * ((pagerY - 6) / 46);
+    const int have = static_cast<int>(d.shopping.size());
+    hpDashDraw(d);
+    if (have <= full) assert(find(ACT_ITEM, have - 1) && !find(ACT_PAGE, 1));
+    else assert(find(ACT_PAGE, 1));
+    while (static_cast<int>(d.shopping.size()) < 2 * full + 2) d.shopping.push_back({std::to_string(d.shopping.size()), "Article " + std::to_string(d.shopping.size()), false});
     hpDashDraw(d); save("courses-pages");
-    assert(find(ACT_ITEM, 0) && find(ACT_ITEM, 7) && !find(ACT_ITEM, 8) && find(ACT_PAGE, 1));
+    assert(find(ACT_ITEM, 0) && find(ACT_ITEM, paged - 1) && !find(ACT_ITEM, paged) && find(ACT_PAGE, 1));
     d.page = 1;
-    assert(hpDashDraw(d) == 1 && find(ACT_ITEM, 15)); save("courses-2");
+    assert(hpDashDraw(d) == 1 && find(ACT_ITEM, 2 * paged - 1)); save("courses-2");
     d.shopping.resize(10);
   } else {
     assert(find(ACT_ITEM, 0) && find(ACT_ITEM, 5) && !find(ACT_ITEM, 6) && find(ACT_PAGE, 1));

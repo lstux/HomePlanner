@@ -2,9 +2,17 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include "board_config.h"
 
 // Fourni par la carte (ou par le test) : au plus HP_SLICE lignes à la fois, couleurs RGB565.
 void lcdBlit(int x, int y, int w, int h, const uint16_t* pixels);
+
+// Écrans à rafraîchissement lent (e-paper) : le dessin est fini, à montrer. Les autres écrans affichent au fil du dessin.
+#ifdef HP_EPAPER
+void lcdPresent();
+#else
+inline void lcdPresent() {}
+#endif
 
 constexpr int HP_SLICE = 8;
 

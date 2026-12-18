@@ -17,6 +17,7 @@ void hpScreenMessage(const char* title, const char* detail) {
   drawBadge(MIDDLE, 128, 80, t.mascotDisc, img_fox_content);
   fit(222, title, t.text, hp_font_medium);
   if (detail) fit(256, detail, t.muted, hp_font_small);
+  lcdPresent();
 }
 
 void hpScreenInfo(const HpStatus& s) {

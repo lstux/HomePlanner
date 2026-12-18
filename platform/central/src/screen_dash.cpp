@@ -12,7 +12,7 @@
 
 namespace {
 
-constexpr int TABS_H = WIDE ? 56 : 44, TABS_Y = LCD_H - TABS_H;
+constexpr int TABS_H = WIDE ? (SHORT ? 52 : 56) : 44, TABS_Y = LCD_H - TABS_H;
 constexpr int X(int v) { return SX(v); }
 constexpr int Y(int v) { return v * TABS_Y / 196; }  // la partie au-dessus des onglets : 196 pixels sur 320x240
 constexpr int BOX = WIDE ? 28 : 22;                   // case à cocher
@@ -298,7 +298,7 @@ std::string openNames(const std::vector<dash::Item>& list, size_t& open) {
 void homeRightWide(const HpDash& d) {
   const int x = X(120), w = LCD_W - x - 8;
   // Météo.
-  const int top = 6, h = 88;
+  const int top = 6, h = SHORT ? 84 : 88, gap = SHORT ? 4 : 6;
   card(x, top, w, h, P->card);
   if (d.weather.known) {
     const hpui::Sky sky = d.outlook.known ? d.outlook.sky : d.weather.sky;
@@ -350,7 +350,7 @@ void homeRightWide(const HpDash& d) {
   }
 
   // Agenda (ou, pendant une routine, l'étape à valider).
-  const int ay = top + h + 6, ah = 102;
+  const int ay = top + h + gap, ah = SHORT ? 68 : 102;
   if (routineCard(d, x, ay, w, TABS_Y - ay - 4)) return;
   card(x, ay, w, ah, P->card);
   accent(x, ay, ah, P->next);
@@ -371,7 +371,7 @@ void homeRightWide(const HpDash& d) {
   zone(x, ay, w, ah, ACT_TAB, dash::AGENDA);
 
   // Du bas : poubelles ou courses, puis les tâches.
-  const int by = ay + ah + 6, bh = TABS_Y - by - 4, half = (w - 6) / 2;
+  const int by = ay + ah + gap, bh = TABS_Y - by - 4, half = (w - 6) / 2;
   if (d.bins != BINS_NONE) {
     const bool done = d.bins == BINS_DONE;
     const uint16_t bg = done ? P->goodBg : P->warnBg, color = done ? P->good : P->warn;
@@ -421,7 +421,9 @@ void home(const HpDash& d) {
     if (WIDE) drawImage((column - image.w) / 2, helloY - 4 - image.h, image, HpDisc{0, 0, 0, P->bg, P->bg});
     else drawImage(11, 68, image, HpDisc{0, 0, 0, P->bg, P->bg});
   } else if (WIDE) {
-    drawImage((column - 150) / 2, helloY - 154, mascot(rabbit, hpui::CONTENT), HpDisc{0, 0, 0, P->bg, P->bg});
+    // Écran court : la mascotte de 150 px monterait sur la date ; celle de 96 px tient.
+    const HpImage& image = SHORT ? (rabbit ? img_rabbit_small : img_fox_small) : mascot(rabbit, hpui::CONTENT);
+    drawImage((column - image.w) / 2, helloY - 4 - image.h, image, HpDisc{0, 0, 0, P->bg, P->bg});
   } else {
     drawImage(11, 68, rabbit ? img_rabbit_small : img_fox_small, HpDisc{0, 0, 0, P->bg, P->bg});
   }
