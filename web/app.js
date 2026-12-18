@@ -8,6 +8,7 @@ import { loadLists, saveLists } from "./store.js";
 import { choices, needsIdentity, personOf } from "./rights.js";
 import { initShopping } from "./shopping.js";
 import { initTodo } from "./todo.js";
+import { initChat } from "./chat.js";
 import { initWeather } from "./weather.js";
 import { initMap } from "./map.js";
 import { initContacts } from "./contacts.js";
@@ -316,11 +317,12 @@ function renderSettings() {
   }));
 }
 
-const VIEWS = ["dashboard", "agenda", "home", "shopping", "todo", "weather", "map-view", "contacts", "bins", "settings"];
+const VIEWS = ["dashboard", "agenda", "home", "shopping", "todo", "messages", "weather", "map-view", "contacts", "bins", "settings"];
 function show(name) {
   view = name;
   binsView?.close();
   agendaView?.close();
+  if (name !== "messages") chat?.close();
   if (name === "agenda") agendaView.open();
   for (const id of VIEWS) $(id).hidden = id !== name;
   for (const tab of document.querySelectorAll("[data-view]")) tab.setAttribute("aria-current", String(tab.dataset.view === name));
@@ -351,6 +353,7 @@ function renderView() {
   else if (view === "weather") { weather.render(); weather.refresh(); }
   else if (view === "shopping") renderShopping();
   else if (view === "todo") renderTodo();
+  else if (view === "messages") { chat.render(); chat.sync(true); }
   else if (view === "map-view") renderMap();
   else if (view === "contacts") renderContacts();
 }
@@ -409,6 +412,11 @@ const central = initCentral({
 }, (result) => {
   if (result.replacedLocalConfig) alert("Les réglages avaient aussi changé sur un autre appareil : ceux de la maison ont été repris.");
   if (result.configChanged || result.progressChanged || result.listsChanged) { followMoment(); renderView(); }
+});
+// Messagerie : la pastille de l'onglet montre les messages non lus.
+const chat = initChat({ central, config: () => config, visible: () => view === "messages" && !document.hidden }, (n) => {
+  $("chat-tab-badge").hidden = !n;
+  $("chat-tab-badge").textContent = n > 9 ? "9+" : String(n);
 });
 // ---------- Qui je suis, et réglages par onglets ----------
 let pane = "me", whoSkipped = false;
@@ -544,6 +552,7 @@ function tick() {
   if (view === "home") { render(); binsView.renderHome(); weather.render(); weather.refresh(); }
   else if (view === "dashboard") { renderRequests(); renderDashboard(); weather.refresh(); }
   central.sync();
+  chat.sync();
 }
 setInterval(tick, 15000);
 setInterval(tickTiming, 1000);

@@ -141,3 +141,12 @@ The primary central of a T-HMI or ONX can reach a relay (`server/`, HTTPS) and s
 
 - `GET /api/v1/remote` (device token): `{supported, configured, url, household, connected, last_ok_seconds, served, error}`. The secret is never returned.
 - `POST /api/v1/remote` (admin, from the home network only): `{url, household, secret}` stores the access in NVS (the secret in clear, like the other keys); `{url:""}` forgets it. The apps read the address and household from `GET /remote` while at home, and use the relay when the central is unreachable.
+
+### Messages (ADR-011)
+
+Household messaging, on the primary central only. On the Waveshare C6 it only fits because the large font (21 KB) is replaced by the medium one (`HP_NO_LARGE_FONT`, `HP_FONT_BIG` in `draw.h`); a board built with `HP_HAS_MESSAGES 0` answers 501 and the app says so. Messages are not sync-core entities (the core keeps every entity in RAM): they live in `/sd/home/messages.jsonl` (SD card, or the FAT partition of the T5), one JSON line per record with an increasing sequence `s`, read back from the file on each request (`src/messages_logic.cpp`, host tests in `tests/messages_tests.cpp`). The caller must be a paired device with a chosen member and a validated identity (adult, child or admin); its member is the author, never the client's word.
+
+- `GET /api/v1/messages?since=<seq>`: `{items, next, more, last}`; `items` are the records after `since` in the conversations of the caller (`foyer`, `adultes` for adults, `dm.<a>.<b>` for its two members): `{"t":"m",id,c,a,at,x}` message, `{"t":"d",id,…}` deletion, `{"t":"r",c,a,u}` read receipt (`u`: last message read). Pages of about 12 KB: call again with `since=next` while `more`.
+- `POST /api/v1/messages` `{id, conv, at, text}`: post (id chosen by the device, a retry answers `duplicate: true`; at most 1000 characters; `at` refused more than 5 minutes ahead of the central's clock).
+- `POST /api/v1/messages/delete` `{id}`: delete one's own message. `POST /api/v1/messages/read` `{conv, upto}`: read receipt.
+- Every hour (`hpMessagesMaintain`), records older than 30 days are dropped, deleted messages lose their text and only the last read receipt per member and conversation is kept. These routes go through the relay.

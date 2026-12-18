@@ -153,6 +153,19 @@
     <button id="todo-clear" class="link" type="button">Retirer les tâches terminées</button>
   </main>
 
+  <main id="messages" hidden>
+    <h1>Messages</h1>
+    <p id="chat-off" class="muted" hidden></p>
+    <p id="chat-problem" class="notice" hidden></p>
+    <section id="chat-home" hidden><ul id="chat-list" class="chat-list"></ul></section>
+    <section id="chat-open" hidden>
+      <div class="chat-head"><button id="chat-back" class="button secondary" type="button" aria-label="Retour aux conversations">‹</button><h2 id="chat-title"></h2></div>
+      <p id="chat-empty" class="muted">Pas encore de message. Écris le premier !</p>
+      <ul id="chat-thread" class="chat-thread"></ul>
+      <form id="chat-form" class="chat-form"><textarea id="chat-input" rows="2" placeholder="Écrire un message" aria-label="Message"></textarea><button class="button">Envoyer</button></form>
+    </section>
+  </main>
+
   <main id="weather" hidden>
     <h1>Météo · <span id="weather-place"></span></h1>
     <div id="weather-body">
@@ -293,6 +306,7 @@
     <button type="button" data-view="home"><span>✅</span>Routine</button>
     <button type="button" data-view="shopping"><span>🛒</span>Courses</button>
     <button type="button" data-view="todo"><span>📝</span>À faire</button>
+    <button type="button" data-view="messages"><span>💬</span>Messages<b id="chat-tab-badge" class="tab-badge" hidden></b></button>
     <button type="button" data-view="weather"><span>🌤️</span>Météo</button>
     <button type="button" data-view="map-view"><span>🗺️</span>Carte</button>
     <button type="button" data-view="contacts"><span>👪</span>Famille</button>

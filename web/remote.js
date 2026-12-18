@@ -6,6 +6,7 @@
 const ROUTES = [
   ["GET", /^\/api\/v1\/health$/], ["GET", /^\/api\/v1\/sync\/snapshot$/], ["POST", /^\/api\/v1\/sync\/push$/], ["GET", /^\/api\/v1\/devices$/],
   ["POST", /^\/api\/v1\/devices\/(identify|validate|admin|revoke)$/],
+  ["GET", /^\/api\/v1\/messages$/], ["POST", /^\/api\/v1\/messages(\/delete|\/read)?$/],
 ];
 
 export const householdOk = (id) => /^[a-z0-9][a-z0-9_-]{1,31}$/.test(String(id || ""));

@@ -86,7 +86,7 @@ A central never listens on the Internet (no port forwarding, no TLS server on th
 
 ## ADR-011 — Household messaging
 
-**Status:** Proposed
+**Status:** Accepted (first version: firmware 0.32.0, app « Messages » tab)
 
 Members of a household post short text messages to each other from the app; the central is the store, as for the rest of the household data, and messages go through the relay like any other request.
 
@@ -113,4 +113,4 @@ Free groups and conversations with other households (`ext.…`, cousins, grandpa
 
 **Rights**, checked by the central on every call: the device must be identified as a member and validated (adult or child); `adultes` is reserved to adults; a `dm` only to its two members; children can write everywhere they can read. Messages are stored in clear on the central (not end-to-end encrypted): anyone holding the card can read them.
 
-**Not in the first version**: notifications that wake the phone (Web Push needs a push service: the relay could send them later), conversations between households, pictures, centrals' screens (a later step: unread count and last message, more room on the T5). Whether the Waveshare C6 (10 KB left in its firmware slot) can host the messages as a primary central is to be measured.
+**Not in the first version**: notifications that wake the phone (Web Push needs a push service: the relay could send them later), conversations between households, pictures, centrals' screens (a later step: unread count and last message, more room on the T5). On the Waveshare C6 the first version overflowed its firmware slot by 10 KB; the large font (21 KB, only used for a few titles there) was dropped to make room. A board without room can still be built without messaging (`HP_HAS_MESSAGES 0`, routes answer 501).

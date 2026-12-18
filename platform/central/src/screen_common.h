@@ -28,8 +28,8 @@ const HpFont& F_DIGITS = hp_font_huge;
 #else
 const HpFont& F_TINY = WIDE ? hp_font_small : hp_font_tiny;
 const HpFont& F_SMALL = WIDE ? hp_font_medium : hp_font_small;
-const HpFont& F_MEDIUM = WIDE ? hp_font_large : hp_font_medium;
-const HpFont& F_LARGE = hp_font_large;
+const HpFont& F_MEDIUM = WIDE ? HP_FONT_BIG : hp_font_medium;
+const HpFont& F_LARGE = HP_FONT_BIG;
 const HpFont& F_DIGITS = WIDE ? hp_font_clock : hp_font_digits;
 #endif
 
@@ -56,9 +56,9 @@ inline void drawBadge(int cx, int cy, int radius, uint16_t color, const HpImage&
   drawImage(cx - image.w / 2, cy - image.h / 2, image, disc);
 }
 // La plus grande police (grande, moyenne, petite) qui tient dans la colonne.
-inline void drawFitIn(int x, int w, int y, const char* text, uint16_t fg, const HpFont& largest = hp_font_large) {
+inline void drawFitIn(int x, int w, int y, const char* text, uint16_t fg, const HpFont& largest = HP_FONT_BIG) {
   const HpFont* font = &largest;
-  if (font == &hp_font_large && textWidth(text, *font) > w - 4) font = &hp_font_medium;
+  if (font == &HP_FONT_BIG && textWidth(text, *font) > w - 4) font = &hp_font_medium;
   if (font == &hp_font_medium && textWidth(text, *font) > w - 4) font = &hp_font_small;
   // Une police plus petite reste centrée sur la même ligne.
   drawTextIn(x, w, y + (largest.height - font->height) / 2, text, *font, fg, hpTheme().bg);

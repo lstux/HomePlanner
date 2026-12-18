@@ -25,6 +25,8 @@ var allowed = []struct {
 	{"POST", regexp.MustCompile(`^/api/v1/sync/push$`)},
 	{"GET", regexp.MustCompile(`^/api/v1/devices$`)},
 	{"POST", regexp.MustCompile(`^/api/v1/devices/(identify|validate|admin|revoke)$`)},
+	{"GET", regexp.MustCompile(`^/api/v1/messages$`)},
+	{"POST", regexp.MustCompile(`^/api/v1/messages(/delete|/read)?$`)},
 }
 
 var queryPattern = regexp.MustCompile(`^[A-Za-z0-9_:,=&.-]{0,256}$`)

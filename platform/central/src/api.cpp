@@ -8,6 +8,7 @@
 
 #include "home/sync_service.h"
 #include "board.h"
+#include "messages_logic.h"
 #include "peer.h"
 #include "remote.h"
 #include "pairing.h"
@@ -493,7 +494,108 @@ void handleOptions() {
   http->send(204, "text/plain", "");
 }
 
+#if HP_HAS_MESSAGES
+// Messagerie du foyer (ADR-011) : un fichier à part sur la carte (ou la partition de la T5), à côté du journal.
+hpmsg::Store messages(std::string(SD_MOUNT) + "/home/messages.jsonl");
+
+// L'appareil peut-il écrire et lire des messages ? Il lui faut un membre et une identité validée (adulte, enfant ou admin).
+bool messageCaller(hpmsg::Who& who) {
+  const hpair::Device* self = authorized();
+  if (!self) return false;
+  if (self->peer || self->member.empty() || !(self->ok || self->admin)) {
+    sendError(403, "identity_required");
+    return false;
+  }
+  if (!messages.ready() && (!sdMounted() || !messages.open())) {
+    sendError(503, "storage_unavailable");
+    return false;
+  }
+  who.member = self->member;
+  who.adult = hpair::isAdult(*self);
+  return true;
+}
+
+void sendMessageResult(hpmsg::Result r) {
+  if (r == hpmsg::OK || r == hpmsg::DUPLICATE) {
+    StaticJsonDocument<128> doc;
+    doc["ok"] = true;
+    doc["duplicate"] = r == hpmsg::DUPLICATE;
+    doc["last"] = messages.lastSeq();
+    return sendJson(200, doc);
+  }
+  const int code = r == hpmsg::FORBIDDEN ? 403 : r == hpmsg::NOT_FOUND ? 404 : r == hpmsg::STORAGE ? 503 : 400;
+  sendError(code, hpmsg::resultText(r));
+}
+
+bool messageBody(StaticJsonDocument<3072>& in) {
+  const String body = http->arg("plain");
+  if (!body.length() || body.length() > 2800 || deserializeJson(in, body)) {
+    sendError(400, "invalid_json");
+    return false;
+  }
+  return true;
+}
+
+// GET /api/v1/messages?since=<séquence> : ce qui a changé dans les conversations de l'appareil, par pages.
+void handleMessagesGet() {
+  hpmsg::Who who;
+  if (!messageCaller(who)) return;
+  const uint64_t since = strtoull(http->arg("since").c_str(), nullptr, 10);
+  const std::string out = messages.since(who, since, 12000);
+  hpCors(*http);
+  http->send(200, "application/json; charset=utf-8", out.c_str());
+}
+
+// POST /api/v1/messages { id, conv, at, text } : l'auteur est le membre de l'appareil.
+void handleMessagesPost() {
+  hpmsg::Who who;
+  if (!messageCaller(who)) return;
+  StaticJsonDocument<3072> in;
+  if (!messageBody(in)) return;
+  sendMessageResult(messages.post(who, in["id"] | "", in["conv"] | "", in["at"] | static_cast<int64_t>(0), in["text"] | "",
+                                  static_cast<int64_t>(time(nullptr))));
+}
+
+// POST /api/v1/messages/delete { id } : seulement ses propres messages.
+void handleMessagesDelete() {
+  hpmsg::Who who;
+  if (!messageCaller(who)) return;
+  StaticJsonDocument<3072> in;
+  if (!messageBody(in)) return;
+  sendMessageResult(messages.remove(who, in["id"] | "", static_cast<int64_t>(time(nullptr))));
+}
+
+// POST /api/v1/messages/read { conv, upto } : dernier message lu dans une conversation.
+void handleMessagesRead() {
+  hpmsg::Who who;
+  if (!messageCaller(who)) return;
+  StaticJsonDocument<3072> in;
+  if (!messageBody(in)) return;
+  sendMessageResult(messages.read(who, in["conv"] | "", in["upto"] | "", static_cast<int64_t>(time(nullptr))));
+}
+
+#else
+// Pas de messagerie sur cette carte : les routes existent et le disent (501), l'application l'explique.
+void handleMessagesGet() {
+  if (authorized()) sendError(501, "not_supported");
+}
+void handleMessagesPost() { handleMessagesGet(); }
+void handleMessagesDelete() { handleMessagesGet(); }
+void handleMessagesRead() { handleMessagesGet(); }
+#endif
+
 }  // namespace
+
+// Une fois par heure, depuis loop() : retire ce qui a plus de 30 jours.
+void hpMessagesMaintain() {
+#if HP_HAS_MESSAGES
+  static uint32_t last = 0;
+  if (last && millis() - last < 3600000UL) return;
+  last = millis();
+  if (!messages.ready() && (!sdMounted() || !messages.open())) return;
+  if (messages.purge(static_cast<int64_t>(time(nullptr)))) Serial.println("[MESSAGES] purged messages older than 30 days");
+#endif
+}
 
 void hpCors(WebServer& server) {
   const String origin = server.header("Origin");
@@ -626,6 +728,13 @@ void hpApiRegister(WebServer& server, home::JournaledSyncCore*& journal) {
   server.on("/api/v1/remote", HTTP_GET, handleRemoteGet);
   server.on("/api/v1/remote", HTTP_POST, handleRemoteSet);
   server.on("/api/v1/remote", HTTP_OPTIONS, handleOptions);
+  server.on("/api/v1/messages", HTTP_GET, handleMessagesGet);
+  server.on("/api/v1/messages", HTTP_POST, handleMessagesPost);
+  server.on("/api/v1/messages", HTTP_OPTIONS, handleOptions);
+  server.on("/api/v1/messages/delete", HTTP_POST, handleMessagesDelete);
+  server.on("/api/v1/messages/delete", HTTP_OPTIONS, handleOptions);
+  server.on("/api/v1/messages/read", HTTP_POST, handleMessagesRead);
+  server.on("/api/v1/messages/read", HTTP_OPTIONS, handleOptions);
   server.on("/api/v1/devices", HTTP_GET, handleDevices);
   server.on("/api/v1/devices", HTTP_OPTIONS, handleOptions);
   server.on("/api/v1/devices/revoke", HTTP_POST, handleRevoke);
