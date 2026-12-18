@@ -86,7 +86,7 @@ A central never listens on the Internet (no port forwarding, no TLS server on th
 
 ## ADR-011 — Household messaging
 
-**Status:** Proposed
+**Status:** Accepted (first version: firmware 0.32.0, app « Messages » tab)
 
 Members of a household post short text messages to each other from the app; the central is the store, as for the rest of the household data, and messages go through the relay like any other request.
 

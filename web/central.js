@@ -366,7 +366,7 @@ export function initCentral(app, onChange) {
   window.addEventListener("online", soon);
   status(server && key ? "Connexion à la maison…" : "Non configurée", false);
   return {
-    sync, soon, devices, identify, recover,
+    sync, soon, devices, identify, recover, request,
     me: () => me, requests: () => requests, joining: () => joining, paired: () => !!(server && key),
     can: () => canAct(!!(server && key), me),
     isAdmin: () => !!me?.admin,

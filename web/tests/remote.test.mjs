@@ -13,10 +13,11 @@ test("identifiant du foyer et adresse du relais", () => {
 });
 
 test("seules les routes prévues passent par le relais", () => {
-  for (const [m, p] of [["GET", "/api/v1/health"], ["GET", "/api/v1/sync/snapshot?types=list:shopping,config"], ["POST", "/api/v1/sync/push"], ["GET", "/api/v1/devices"], ["POST", "/api/v1/devices/revoke"]])
+  for (const [m, p] of [["GET", "/api/v1/health"], ["GET", "/api/v1/sync/snapshot?types=list:shopping,config"], ["POST", "/api/v1/sync/push"], ["GET", "/api/v1/devices"], ["POST", "/api/v1/devices/revoke"],
+    ["GET", "/api/v1/messages?since=12"], ["POST", "/api/v1/messages"], ["POST", "/api/v1/messages/delete"], ["POST", "/api/v1/messages/read"]])
     assert.ok(relayable(m, p), `${m} ${p}`);
   for (const [m, p] of [["POST", "/api/v1/pairing/claim"], ["POST", "/api/v1/pairing/request"], ["POST", "/api/v1/ota"], ["POST", "/api/v1/update"], ["GET", "/api/v1/remote"],
-    ["POST", "/api/v1/remote"], ["POST", "/api/v1/devices/join"], ["GET", "/api/v1/sync/push"], ["POST", "/api/v1/sync/push?x=1"], ["GET", "/api/v1/sync/snapshot?a=b c"], ["GET", "/"]])
+    ["POST", "/api/v1/remote"], ["POST", "/api/v1/devices/join"], ["GET", "/api/v1/sync/push"], ["POST", "/api/v1/sync/push?x=1"], ["GET", "/api/v1/sync/snapshot?a=b c"], ["GET", "/"], ["GET", "/api/v1/messages/read"], ["POST", "/api/v1/messages/x"]])
     assert.ok(!relayable(m, p), `${m} ${p}`);
 });
 
