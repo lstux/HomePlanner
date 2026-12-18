@@ -243,7 +243,7 @@ void drawScreen(){
     const String waiting=String("w")+(night?"n":"d");
     if(waiting==shown)return;
     shown=waiting;lcdBacklight(hpTheme().backlight);
-    hpScreenMessage("Je rejoins la maison","Accepte sur la centrale (BOOT)");
+    hpScreenMessage("Je rejoins la maison","Accepte sur la centrale (bouton)");
     return;
   }
   if(next==shown)return;
@@ -307,7 +307,11 @@ bool connectKnown(){for(uint8_t i=0;i<hpConfig.count;i++){String ssid=hpConfig.n
 void maintainWifi(){static uint32_t lostAt=0,lastRetry=0;uint32_t now=millis();if(!apMode){if(WiFi.status()==WL_CONNECTED){lostAt=0;return;}if(!lostAt){lostAt=now;Serial.println("[WiFi] lost; waiting for reconnection");return;}if(now-lostAt<kWifiGraceMs)return;Serial.println("[WiFi] still lost; starting setup AP");lostAt=0;lastRetry=now;startAp();return;}if(!hpConfig.count||now-lastRetry<kWifiRetryMs||WiFi.softAPgetStationNum()>0)return;Serial.println("[WiFi] retrying saved networks");dns.stop();WiFi.softAPdisconnect(true);WiFi.mode(WIFI_STA);if(connectKnown()){startMdns();drawScreen();}else startAp();lastRetry=millis();}
 // Satellite : 5 s puis relâcher efface le Wi-Fi ; 10 s puis relâcher le fait devenir la principale (carte SD à insérer).
 constexpr uint32_t kPromoteMs=10000;
-void handleButton(){bool down=digitalRead(HP_PIN_BUTTON)==LOW;if(down){if(!bootWasDown){bootWasDown=true;bootButtonAt=millis();}else if(!hpIsSatellite()&&millis()-bootButtonAt>=hpui::CLEAR_MS){Serial.println("[CFG] clearing Wi-Fi settings");hpConfigClear();hpConfigSave();delay(300);ESP.restart();}}else if(bootWasDown){bootWasDown=false;const uint32_t held=millis()-bootButtonAt;if(hpIsSatellite()&&held>=kPromoteMs){hpScreenMessage("Principale","Redémarrage...");hpPeerPromote();return;}if(hpIsSatellite()&&held>=hpui::CLEAR_MS){Serial.println("[CFG] clearing Wi-Fi settings");hpConfigClear();hpConfigSave();delay(300);ESP.restart();}if(held>=hpui::PRESS_MIN_MS&&held<hpui::HOLD_MS&&hpPairingButton()){Serial.println("[PAIRING] button");drawScreen();return;}screen.release(held,millis());drawScreen();}}
+void handleButton(){bool down=digitalRead(HP_PIN_BUTTON)==LOW;if(down){if(!bootWasDown){bootWasDown=true;bootButtonAt=millis();}else if(!hpIsSatellite()&&millis()-bootButtonAt>=hpui::CLEAR_MS){Serial.println("[CFG] clearing Wi-Fi settings");hpConfigClear();hpConfigSave();delay(300);ESP.restart();}}else if(bootWasDown){bootWasDown=false;const uint32_t held=millis()-bootButtonAt;if(hpIsSatellite()&&held>=kPromoteMs){hpScreenMessage("Principale","Redémarrage...");hpPeerPromote();return;}if(hpIsSatellite()&&held>=hpui::CLEAR_MS){Serial.println("[CFG] clearing Wi-Fi settings");hpConfigClear();hpConfigSave();delay(300);ESP.restart();}if(held>=hpui::PRESS_MIN_MS&&held<hpui::HOLD_MS&&hpPairingButton()){Serial.println("[PAIRING] button");drawScreen();return;}
+#ifdef HP_BUTTON_PAGES
+  if(held>=hpui::PRESS_MIN_MS&&held<hpui::HOLD_MS&&screenMode()==hpui::IDLE){const uint32_t now=millis();nav.touch(now);screen.activity(now);nav.page++;binsDirty=true;refreshLife();drawScreen();return;}
+#endif
+  screen.release(held,millis());drawScreen();}}
 #if HP_HAS_TOUCH
 // Un toucher compte au relâchement. Écran éteint : il ne fait que rallumer. Sur les écrans d'infos et de code, un point
 // marque l'endroit lu, pour vérifier la calibration.
@@ -336,16 +340,16 @@ void handleTouch(){static uint32_t lastRead=0,lastDown=0;static bool down=false;
 #endif
 }
 #ifdef HP_KEY_NEXT
-// Boutons de la carte (sans tactile) : onglet précédent, onglet suivant, page suivante. Un bouton relâché compte ; il n'est
+// Boutons de la carte (sans tactile) : onglet précédent, onglet suivant (page suivante : HP_PIN_BUTTON). Un bouton relâché compte ; il n'est
 // pris en compte qu'après avoir été vu au repos (une entrée qui flotte ne déclenche pas de fausses touches).
 void handleKeys(){
-  static const int pins[3]={HP_KEY_PREV,HP_KEY_NEXT,HP_KEY_PAGE};
-  static bool armed[3]={false,false,false},down[3]={false,false,false};static uint32_t since[3]={0,0,0};
+  static const int pins[2]={HP_KEY_PREV,HP_KEY_NEXT};
+  static bool armed[2]={false,false},down[2]={false,false};static uint32_t since[2]={0,0};
   static const dash::Tab order[]={dash::HOME,dash::WEATHER,dash::AGENDA,dash::ROUTINE,dash::SHOPPING,dash::TODO,dash::MORE};
   constexpr int count=sizeof(order)/sizeof(order[0]);
   static bool begun=false;if(!begun){begun=true;for(int pin:pins)pinMode(pin,INPUT);}
   const uint32_t now=millis();int pressed=-1;
-  for(int i=0;i<3;i++){
+  for(int i=0;i<2;i++){
     const bool low=digitalRead(pins[i])==LOW;
     if(!low){armed[i]=true;if(down[i]&&now-since[i]>=40)pressed=i;down[i]=false;}
     else if(armed[i]&&!down[i]){down[i]=true;since[i]=now;}
@@ -356,8 +360,7 @@ void handleKeys(){
   if(screenMode()!=hpui::IDLE){screen.tap(hpui::TAP_ELSEWHERE,now);drawScreen();return;}
   int at=0;for(int i=0;i<count;i++)if(order[i]==nav.tab)at=i;
   if(pressed==0)nav.open(order[(at+count-1)%count],now);
-  else if(pressed==1)nav.open(order[(at+1)%count],now);
-  else nav.page++;
+  else nav.open(order[(at+1)%count],now);
   binsDirty=true;refreshLife();drawScreen();
 }
 #endif

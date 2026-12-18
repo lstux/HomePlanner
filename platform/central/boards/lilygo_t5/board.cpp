@@ -80,7 +80,8 @@ void lcdBlit(int x, int y, int w, int h, const uint16_t* pixels) {
 
 bool boardInit() {
   buildLevels();
-  epd_init(&epd_board_lilygo_t5_47, &ED047TC1, EPD_LUT_1K);
+  // Table de 64 Ko : sur un ESP32 (sortie I2S), la mise à jour par différence (epd_hl_update_screen) n'a pas de version 1 Ko.
+  epd_init(&epd_board_lilygo_t5_47, &ED047TC1, EPD_LUT_64K);
   hl = epd_hl_init(EPD_BUILTIN_WAVEFORM);
   fb = epd_hl_get_framebuffer(&hl);
   if (!fb) {

@@ -8,6 +8,10 @@
 #include "images_poses.h"
 #include "screen.h"
 
+#ifndef HP_BUTTON_NAME
+#define HP_BUTTON_NAME "BOOT"  // nom du bouton HP_PIN_BUTTON, affiché à l'écran
+#endif
+
 namespace {
 // Dispositions en paysage : dessinées pour 320x240, elles s'étendent à une plus grande dimension (480x320) par proportion
 // (SX, SY), avec une police plus grande d'un cran. Sur 320x240 tout reste exactement à sa place.
