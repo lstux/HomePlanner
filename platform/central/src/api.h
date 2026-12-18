@@ -19,6 +19,8 @@ bool hpPairingOpen();
 size_t hpDeviceCount();
 void hpDevicesClear();
 void hpDevicesMaintain();
+// Messagerie : retire les messages de plus de 30 jours (au plus une fois par heure).
+void hpMessagesMaintain();
 // La clé est-elle celle d'un téléphone admin de cette centrale (principale) ?
 bool hpAdminKey(const char* key);
 // Modifie une donnée partagée (liste « bins » ou « shopping », progression d'une routine) sur cette centrale ;

@@ -47,13 +47,14 @@ bool hpRemotePathAllowed(const std::string& method, const std::string& path) {
   const std::string query = q == std::string::npos ? "" : path.substr(q + 1);
   if (query.size() > 256 || !tokenChars(query, "_:,=&.-")) return false;
   if (method == "GET") {
-    if (route == "/api/v1/health" || route == "/api/v1/sync/snapshot" || route == "/api/v1/devices") return true;
+    if (route == "/api/v1/health" || route == "/api/v1/sync/snapshot" || route == "/api/v1/devices" || route == "/api/v1/messages") return true;
     return false;
   }
   if (method == "POST") {
     if (!query.empty()) return false;
     return route == "/api/v1/sync/push" || route == "/api/v1/devices/identify" || route == "/api/v1/devices/validate" ||
-           route == "/api/v1/devices/admin" || route == "/api/v1/devices/revoke";
+           route == "/api/v1/devices/admin" || route == "/api/v1/devices/revoke" || route == "/api/v1/messages" ||
+           route == "/api/v1/messages/delete" || route == "/api/v1/messages/read";
   }
   return false;
 }

@@ -28,6 +28,10 @@ int main() {
     assert(!hpRemotePathAllowed("POST", no));
   }
   assert(!hpRemotePathAllowed("GET", "/api/v1/sync/push") && !hpRemotePathAllowed("POST", "/api/v1/sync/snapshot"));
+  // Messagerie (ADR-011).
+  assert(hpRemotePathAllowed("GET", "/api/v1/messages?since=12") && hpRemotePathAllowed("POST", "/api/v1/messages") &&
+         hpRemotePathAllowed("POST", "/api/v1/messages/delete") && hpRemotePathAllowed("POST", "/api/v1/messages/read"));
+  assert(!hpRemotePathAllowed("GET", "/api/v1/messages/read") && !hpRemotePathAllowed("POST", "/api/v1/messages/other"));
   assert(!hpRemotePathAllowed("POST", "/api/v1/sync/push?x=1") && !hpRemotePathAllowed("DELETE", "/api/v1/health"));
   assert(!hpRemotePathAllowed("POST", "/api/v1/remote"));  // le réglage du relais ne se change qu'à la maison
 

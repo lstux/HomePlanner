@@ -140,6 +140,7 @@ func TestOnlyListedPathsAreRelayed(t *testing.T) {
 	for _, c := range []struct{ method, path string }{
 		{"POST", "/api/v1/pairing/request"}, {"POST", "/api/v1/pairing/claim"}, {"POST", "/api/v1/ota"}, {"POST", "/api/v1/update"},
 		{"POST", "/api/v1/devices/join"}, {"GET", "/api/v1/sync/push"}, {"GET", "/api/v1/../ota"}, {"GET", "/api/v1/sync/snapshot?a=b%20c"}, {"GET", "/"},
+		{"GET", "/api/v1/messages/read"}, {"POST", "/api/v1/messages/purge"},
 	} {
 		if code, _, _ := do(t, c.method, ts.URL+"/h/dupont"+c.path, "", nil); code != 404 {
 			t.Errorf("%s %s : %d, attendu 404", c.method, c.path, code)
@@ -147,6 +148,14 @@ func TestOnlyListedPathsAreRelayed(t *testing.T) {
 	}
 	if code, _, _ := do(t, "GET", ts.URL+"/h/dupont/api/v1/health", "", nil); code != 200 {
 		t.Errorf("health : %d", code)
+	}
+	// Messagerie (ADR-011) : lecture, envoi, suppression, accusé de lecture.
+	for _, c := range []struct{ method, path string }{
+		{"GET", "/api/v1/messages?since=4"}, {"POST", "/api/v1/messages"}, {"POST", "/api/v1/messages/delete"}, {"POST", "/api/v1/messages/read"},
+	} {
+		if code, body, _ := do(t, c.method, ts.URL+"/h/dupont"+c.path, "{}", nil); code != 200 {
+			t.Errorf("%s %s : %d %s", c.method, c.path, code, body)
+		}
 	}
 }
 
