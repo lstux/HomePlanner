@@ -22,6 +22,13 @@
       "note": "Ensuite, les mises à jour se font sans câble : ⚙️ → Appareils dans l'app (admin). Plusieurs centrales dans la maison : la première est la principale."
     },
     {
+      "id": "t5", "name": "Centrale · LilyGo T5 4,7″ e-paper (ESP32)", "manifest": "./t5/manifest.json",
+      "needs": "une LilyGo T5 4,7″ e-paper (ESP32-WROVER, 16 Mo) et un câble USB-C de données. Pas de carte microSD : le journal est gardé dans la mémoire de la carte.",
+      "steps": ["Branche la carte et ferme tout moniteur série.", "Clique sur le bouton, puis choisis le port USB.", "Mise à jour : laisse « Erase device » décochée pour garder Wi-Fi et code d'appairage.", "Première version : l'écran se rafraîchit en une à deux secondes, une fois par minute. Boutons de côté : onglet précédent, onglet suivant, page suivante."],
+      "tip": "Aucun port visible ? Maintiens le bouton BOOT (IO0), appuie une fois sur RST, puis relâche BOOT. Ne laisse pas l'écran en plein soleil : les ultraviolets abîment l'encre.",
+      "note": "Ensuite, les mises à jour se font sans câble : ⚙️ → Appareils dans l'app (admin). Plusieurs centrales dans la maison : la première est la principale."
+    },
+    {
       "id": "watch-v1", "name": "Montre · T-Watch 2020 V1", "manifest": "./watch/t-watch2020-v1/manifest.json", "watch": true
     },
     {

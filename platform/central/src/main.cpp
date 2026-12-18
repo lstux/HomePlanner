@@ -202,7 +202,12 @@ void drawScreen(){
   const String ip=apMode?WiFi.softAPIP().toString():WiFi.localIP().toString(),ssid=apMode?hpConfig.apSsid:WiFi.SSID();
   struct tm t={};const time_t now=time(nullptr);const bool timeKnown=now>1700000000;if(timeKnown)localtime_r(&now,&t);
   const int minute=timeKnown?t.tm_hour*60+t.tm_min:-1;
-  const bool night=hpIsNight(minute);hpSetNight(night);
+  #ifdef HP_EPAPER
+  const bool night=false;  // e-paper : toujours le thème clair
+#else
+  const bool night=hpIsNight(minute);
+#endif
+  hpSetNight(night);
   // Cette centrale demande à rejoindre la principale : message d'attente à la place du reste.
   String next(static_cast<int>(mode));
 #if HP_HAS_TOUCH
@@ -260,6 +265,7 @@ void drawScreen(){
   const int light=hpTheme().backlight;static int lit=-1;
   if(wasOff||light!=lit)lcdBacklight(light);
   lit=light;
+  lcdPresent();
 }
 void sendJson(int code,JsonDocument& doc){String body;serializeJson(doc,body);hpCors(server);server.send(code,"application/json; charset=utf-8",body);}
 void sendError(int code,const char* msg){StaticJsonDocument<192>d;d["ok"]=false;d["error"]=msg;sendJson(code,d);}
@@ -329,6 +335,32 @@ void handleTouch(){static uint32_t lastRead=0,lastDown=0;static bool down=false;
   const hpui::Mode now=screenMode();if(now!=hpui::OFF&&now!=hpui::IDLE)drawRect(x-3,y-3,7,7,hpTheme().accent);}
 #endif
 }
+#ifdef HP_KEY_NEXT
+// Boutons de la carte (sans tactile) : onglet précédent, onglet suivant, page suivante. Un bouton relâché compte ; il n'est
+// pris en compte qu'après avoir été vu au repos (une entrée qui flotte ne déclenche pas de fausses touches).
+void handleKeys(){
+  static const int pins[3]={HP_KEY_PREV,HP_KEY_NEXT,HP_KEY_PAGE};
+  static bool armed[3]={false,false,false},down[3]={false,false,false};static uint32_t since[3]={0,0,0};
+  static const dash::Tab order[]={dash::HOME,dash::WEATHER,dash::AGENDA,dash::ROUTINE,dash::SHOPPING,dash::TODO,dash::MORE};
+  constexpr int count=sizeof(order)/sizeof(order[0]);
+  static bool begun=false;if(!begun){begun=true;for(int pin:pins)pinMode(pin,INPUT);}
+  const uint32_t now=millis();int pressed=-1;
+  for(int i=0;i<3;i++){
+    const bool low=digitalRead(pins[i])==LOW;
+    if(!low){armed[i]=true;if(down[i]&&now-since[i]>=40)pressed=i;down[i]=false;}
+    else if(armed[i]&&!down[i]){down[i]=true;since[i]=now;}
+  }
+  if(pressed<0||hpPeerState()==PEER_WAITING)return;
+  Serial.printf("[KEY] button %d\n",pins[pressed]);
+  nav.touch(now);screen.activity(now);
+  if(screenMode()!=hpui::IDLE){screen.tap(hpui::TAP_ELSEWHERE,now);drawScreen();return;}
+  int at=0;for(int i=0;i<count;i++)if(order[i]==nav.tab)at=i;
+  if(pressed==0)nav.open(order[(at+count-1)%count],now);
+  else if(pressed==1)nav.open(order[(at+1)%count],now);
+  else nav.page++;
+  binsDirty=true;refreshLife();drawScreen();
+}
+#endif
 // Carte puis journal. Plusieurs essais : au branchement, la carte met parfois du temps à répondre.
 static void startStorage(int attempts){
   for(int i=0;i<attempts&&!sdOk;i++){if(i)delay(300);sdOk=sdMount();}
@@ -351,5 +383,8 @@ void loop(){
   if(apMode)dns.processNextRequest();if(httpStarted)server.handleClient();maintainJournal();handleButton();hpPeerTick(!apMode&&WiFi.status()==WL_CONNECTED);if(hpPeerGaveUp()){hpHost=hpConfig.hostname;startMdns();shown="";}
 #if HP_HAS_TOUCH
 handleTouch();
+#ifdef HP_KEY_NEXT
+handleKeys();
+#endif
 #endif
 static String line;while(Serial.available()){char c=(char)Serial.read();if(c=='\r')continue;if(c=='\n'){line.trim();if(line=="promote"&&hpIsSatellite()){hpPeerPromote();}else if(line=="compact"){if(rotation&&rotation->compact())Serial.printf("[JOURNAL] compacted to gen %lu, %llu bytes\n",(unsigned long)rotation->generation(),(unsigned long long)journal->bytes());else Serial.printf("[JOURNAL] compaction failed: %s\n",rotation?rotation->error().c_str():"no journal");}else if(line=="s")Serial.printf("mode=%s ip=%s sd=%s journal=%s heap=%u\n",apMode?"AP":"STA",(apMode?WiFi.softAPIP():WiFi.localIP()).toString().c_str(),sdOk?"ok":"error",journalOk?"ok":"error",(unsigned)ESP.getFreeHeap());else if(line=="x"){hpConfigClear();hpConfigSave();ESP.restart();}else if(line=="key")Serial.printf("[KEY] %s\n",hpKey().c_str());else if(line=="devices")Serial.printf("[DEVICES] %u paired\n",(unsigned)hpDeviceCount());else if(line=="unpair-all"){hpDevicesClear();Serial.println("[DEVICES] all removed");}else if(line=="peer-forget"){hpPeerForget();Serial.println("[PEER] forgotten, restarting");delay(300);ESP.restart();}else if(line=="newkey"){hpKeyRenew();Serial.printf("[KEY] %s\n",hpKey().c_str());drawScreen();}else if(line=="update-check"){if(hpUpdateCheck())Serial.printf("[UPDATE] %s%s\n",hpUpdate().latest.c_str(),hpUpdate().newer?" available":" (up to date)");else Serial.printf("[UPDATE] %s\n",hpUpdate().error.c_str());}else if(line=="update"){hpUpdateRequest();Serial.println("[UPDATE] requested");}else if(line.startsWith("ota-token ")){otaToken=line.substring(10);otaToken.trim();prefs.begin("homeplanner",false);prefs.putString("ota",otaToken);prefs.end();Serial.println("[OTA] token stored in NVS");}else if(line.length())Serial.println("Commands: s=status, compact, key, newkey, devices, unpair-all, x=clear Wi-Fi, ota-token <secret>, update-check, update");line="";}else if(line.length()<180)line+=c;}static uint32_t lastDraw=0;if(millis()-lastDraw>5000){lastDraw=millis();maintainWifi();}static uint32_t lastCard=0,lastRedraw=0;if(!sdOk&&!hpIsSatellite()&&millis()-lastCard>30000){lastCard=millis();startStorage(1);shown="";}if(millis()-lastRedraw>60000){lastRedraw=millis();shown="";}static uint32_t lastMaint=0;if(!hpIsSatellite()&&millis()-lastMaint>60000){lastMaint=millis();hpDevicesMaintain();}static uint32_t lastUpdate=0;if(millis()-lastUpdate>1000){lastUpdate=millis();int minute=-1;time_t tt=time(nullptr);if(tt>1700000000){struct tm lt;localtime_r(&tt,&lt);minute=lt.tm_hour*60+lt.tm_min;}hpUpdateTick(httpStarted&&!apMode&&WiFi.status()==WL_CONNECTED,minute);hpRemoteTick(httpStarted&&!apMode&&!hpIsSatellite()&&WiFi.status()==WL_CONNECTED);}static uint32_t lastScreen=0;if(millis()-lastScreen>250){lastScreen=millis();refreshLife();hpWeatherPoll(!apMode&&WiFi.status()==WL_CONNECTED&&time(nullptr)>1700000000,hasPlace,placeLat,placeLon);drawScreen();}delay(5);}
