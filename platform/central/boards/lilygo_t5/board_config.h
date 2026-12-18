@@ -1,14 +1,12 @@
 // LilyGo T5 4,7" e-paper (première version, ESP32-WROVER-E : 16 Mo de flash, 8 Mo de PSRAM), écran ED047TC1 960x540,
 // 16 niveaux de gris, bus parallèle sur I2S (pilote epdiy). Brochage : photo de la carte et epdiy (epd_board_lilygo_t5_47).
-// L'écran est dessiné comme un 480x270 puis doublé en 960x540 : le tronc commun voit un écran large de 480 pixels.
+// L'écran est dessiné à sa pleine résolution : mises en page propres au 960x540 (screen_dash_hd.h), polices de fonts_hd.cpp.
 #pragma once
 #define HP_BOARD_ID "lilygo-t5"
 #define HP_UPDATE_DIR "t5"  // dossier du firmware sur le site (flash/t5)
 #define HP_BOARD_NAME "LilyGo T5 4.7 e-paper"
-#define LCD_W 480
-#define LCD_H 270
-#define PANEL_W 960
-#define PANEL_H 540
+#define LCD_W 960
+#define LCD_H 540
 #define HP_EPAPER 1       // rafraîchissement lent : lcdPresent() montre ce qui vient d'être dessiné (draw.h)
 #define HP_HAS_TOUCH 1    // mise en page à onglets ; le tactile (optionnel sur cette carte) n'est pas encore lu : boutons seulement
 #define HP_PIN_BUTTON 0   // BOOT

@@ -12,14 +12,22 @@ namespace {
 // Dispositions en paysage : dessinées pour 320x240, elles s'étendent à une plus grande dimension (480x320) par proportion
 // (SX, SY), avec une police plus grande d'un cran. Sur 320x240 tout reste exactement à sa place.
 constexpr bool WIDE = LCD_W >= 400;
-constexpr bool SHORT = LCD_H < 300;  // 480x270 (e-paper) : même mise en page que 480x320, resserrée en hauteur
+constexpr bool HD = LCD_W >= 900;  // 960x540 (LilyGo T5) : mises en page propres, polices plus grandes (fonts_hd.cpp)
 constexpr int SX(int v) { return v * LCD_W / 320; }
 constexpr int SY(int v) { return v * LCD_H / 240; }
+#if LCD_W >= 900
+const HpFont& F_TINY = hp_font_medium;
+const HpFont& F_SMALL = hp_font_large;
+const HpFont& F_MEDIUM = hp_font_xl;
+const HpFont& F_LARGE = hp_font_xxl;
+const HpFont& F_DIGITS = hp_font_huge;
+#else
 const HpFont& F_TINY = WIDE ? hp_font_small : hp_font_tiny;
 const HpFont& F_SMALL = WIDE ? hp_font_medium : hp_font_small;
 const HpFont& F_MEDIUM = WIDE ? hp_font_large : hp_font_medium;
 const HpFont& F_LARGE = hp_font_large;
 const HpFont& F_DIGITS = WIDE ? hp_font_clock : hp_font_digits;
+#endif
 
 // Pose de l'étape en cours si elle existe, sinon l'humeur.
 inline const HpImage& mascot(bool rabbit, hpui::Mood mood, hpui::Pose pose = hpui::POSE_NONE) {

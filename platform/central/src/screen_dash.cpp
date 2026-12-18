@@ -12,11 +12,11 @@
 
 namespace {
 
-constexpr int TABS_H = WIDE ? (SHORT ? 52 : 56) : 44, TABS_Y = LCD_H - TABS_H;
+constexpr int TABS_H = HD ? 62 : WIDE ? 56 : 44, TABS_Y = LCD_H - TABS_H;
 constexpr int X(int v) { return SX(v); }
 constexpr int Y(int v) { return v * TABS_Y / 196; }  // la partie au-dessus des onglets : 196 pixels sur 320x240
-constexpr int BOX = WIDE ? 28 : 22;                   // case à cocher
-constexpr int PAGER_H = WIDE ? 34 : 28, PAGER_Y = TABS_Y - PAGER_H - 3;
+constexpr int BOX = HD ? 36 : WIDE ? 28 : 22;                   // case à cocher
+constexpr int PAGER_H = HD ? 50 : WIDE ? 34 : 28, PAGER_Y = TABS_Y - PAGER_H - 3;
 
 struct Palette {
   uint16_t bg, card, text, muted, nav, navText, good, goodBg, warn, warnBg, late, track, next;
@@ -27,6 +27,10 @@ const Palette DAY_COLORS = {RGB(243, 245, 239), RGB(255, 255, 255), RGB(36, 59, 
 const Palette NIGHT_COLORS = {RGB(32, 43, 79), RGB(48, 61, 104), RGB(240, 236, 246), RGB(180, 189, 224), RGB(120, 138, 200),
                               RGB(255, 255, 255), RGB(112, 228, 152), RGB(40, 82, 86), RGB(255, 216, 96), RGB(92, 76, 52),
                               RGB(255, 148, 116), RGB(76, 90, 138), RGB(255, 168, 80)};
+// E-paper (16 gris) : fond blanc, cartes gris clair, texte noir ; pas de nuit ni de fond qui suit l'heure.
+[[maybe_unused]] const Palette PAPER_COLORS = {RGB(255, 255, 255), RGB(232, 232, 232), RGB(0, 0, 0), RGB(80, 80, 80), RGB(0, 0, 0),
+                                               RGB(255, 255, 255), RGB(0, 0, 0), RGB(208, 208, 208), RGB(0, 0, 0), RGB(200, 200, 200),
+                                               RGB(0, 0, 0), RGB(176, 176, 176), RGB(64, 64, 64)};
 const Palette* P = &DAY_COLORS;
 Palette live;           // palette du moment : celle du jour ou de la nuit, avec un fond qui suit l'heure et le ciel
 bool nightNow = false;  // la palette de nuit est active
@@ -61,7 +65,7 @@ Rgb timeTint(int minute) {
   return keys[count - 1].color;
 }
 // Le ciel ternit le fond : gris bleuté sous la pluie, sombre pendant l'orage, blanc bleuté pour la neige.
-uint16_t liveBackground(int minute, bool skyKnown, hpui::Sky sky) {
+[[maybe_unused]] uint16_t liveBackground(int minute, bool skyKnown, hpui::Sky sky) {
   const Rgb base = minute < 0 ? Rgb{243, 245, 239} : timeTint(minute);
   if (!skyKnown) return RGB(base.r, base.g, base.b);
   static const int weight[] = {0, 20, 45, 55, 60, 50, 70};
@@ -109,7 +113,7 @@ void textMid(int x, int y, int width, const std::string& text, const HpFont& fon
 }
 void card(int x, int y, int w, int h, uint16_t color) { drawRound(x, y, w, h, 9, color, P->bg); }
 // Liseré de couleur sur le bord gauche d'une carte : un repère de ce qu'elle montre.
-void accent(int x, int y, int h, uint16_t color) { drawRect(x, y + 7, X(4) > 3 ? X(4) : 3, h - 14, color); }
+void accent(int x, int y, int h, uint16_t color) { drawRect(x, y + 7, HD ? 6 : X(4) > 3 ? X(4) : 3, h - 14, color); }
 uint16_t skyTint(hpui::Sky sky);
 uint16_t rainColor();
 const char* skyWord(hpui::Sky sky);
@@ -141,7 +145,7 @@ void tabs(dash::Tab current) {
   constexpr int COUNT = 7;
   // Sept onglets : sur 320 pixels, seul le nom de l'onglet affiché tient sous son icône (il peut dépasser sur les côtés,
   // les voisins n'ont pas de texte).
-  const int icon = WIDE ? 7 : 4, label = icon + (WIDE ? 24 : 21);
+  const int icon = HD ? 8 : WIDE ? 7 : 4, label = icon + (HD ? 26 : WIDE ? 24 : 21);
   drawRect(0, TABS_Y, LCD_W, TABS_H, P->card);
   drawRect(0, TABS_Y, LCD_W, 1, P->track);
   for (int i = 0; i < COUNT; ++i) {
@@ -173,6 +177,12 @@ void pager(size_t page, size_t pages) {
   zone(0, y - 3, X(90), PAGER_H + 6, ACT_PAGE, static_cast<int>(page ? page - 1 : pages - 1));
   zone(LCD_W - X(90), y - 3, X(90), PAGER_H + 6, ACT_PAGE, static_cast<int>((page + 1) % pages));
 }
+
+#if LCD_W >= 900
+void homeHd(const HpDash& d);
+size_t agendaHd(const HpDash& d);
+size_t weatherHd(const HpDash& d);
+#endif
 
 const char* const kShortDays[] = {"dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."};
 const char* const kShortMonths[] = {"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."};
@@ -298,7 +308,7 @@ std::string openNames(const std::vector<dash::Item>& list, size_t& open) {
 void homeRightWide(const HpDash& d) {
   const int x = X(120), w = LCD_W - x - 8;
   // Météo.
-  const int top = 6, h = SHORT ? 84 : 88, gap = SHORT ? 4 : 6;
+  const int top = 6, h = 88, gap = 6;
   card(x, top, w, h, P->card);
   if (d.weather.known) {
     const hpui::Sky sky = d.outlook.known ? d.outlook.sky : d.weather.sky;
@@ -350,7 +360,7 @@ void homeRightWide(const HpDash& d) {
   }
 
   // Agenda (ou, pendant une routine, l'étape à valider).
-  const int ay = top + h + gap, ah = SHORT ? 68 : 102;
+  const int ay = top + h + gap, ah = 102;
   if (routineCard(d, x, ay, w, TABS_Y - ay - 4)) return;
   card(x, ay, w, ah, P->card);
   accent(x, ay, ah, P->next);
@@ -399,6 +409,10 @@ void homeRightWide(const HpDash& d) {
 #endif
 
 void home(const HpDash& d) {
+#if LCD_W >= 900
+  homeHd(d);
+  return;
+#endif
   // Colonne de gauche : l'heure, la date et la mascotte du moment.
   const bool night = isNight(d);
   const bool afternoon = d.minute >= 11 * 60 && d.minute < 17 * 60;
@@ -421,9 +435,7 @@ void home(const HpDash& d) {
     if (WIDE) drawImage((column - image.w) / 2, helloY - 4 - image.h, image, HpDisc{0, 0, 0, P->bg, P->bg});
     else drawImage(11, 68, image, HpDisc{0, 0, 0, P->bg, P->bg});
   } else if (WIDE) {
-    // Écran court : la mascotte de 150 px monterait sur la date ; celle de 96 px tient.
-    const HpImage& image = SHORT ? (rabbit ? img_rabbit_small : img_fox_small) : mascot(rabbit, hpui::CONTENT);
-    drawImage((column - image.w) / 2, helloY - 4 - image.h, image, HpDisc{0, 0, 0, P->bg, P->bg});
+    drawImage((column - 150) / 2, helloY - 154, mascot(rabbit, hpui::CONTENT), HpDisc{0, 0, 0, P->bg, P->bg});
   } else {
     drawImage(11, 68, rabbit ? img_rabbit_small : img_fox_small, HpDisc{0, 0, 0, P->bg, P->bg});
   }
@@ -507,7 +519,7 @@ void home(const HpDash& d) {
 
 #if LCD_W >= 400
 // 480x320 : le jour à gauche (une seule fois par groupe), les rendez-vous à droite avec l'heure en premier.
-size_t agendaWide(const HpDash& d) {
+[[maybe_unused]] size_t agendaWide(const HpDash& d) {
   struct Row {
     const dash::Day* day;
     const dash::Event* event;
@@ -548,7 +560,9 @@ size_t agendaWide(const HpDash& d) {
 #endif
 
 size_t agenda(const HpDash& d) {
-#if LCD_W >= 400
+#if LCD_W >= 900
+  return agendaHd(d);
+#elif LCD_W >= 400
   return agendaWide(d);
 #endif
   struct Row {
@@ -611,7 +625,8 @@ size_t routine(const HpDash& d) {
     textMid(0, Y(140), LCD_W, "Aucune routine pour l'instant", F_SMALL, P->muted, P->bg);
     return 0;
   }
-  const size_t pages = (columns.size() + 1) / 2, page = std::min(d.page, pages - 1);
+  const size_t per = HD ? 3 : 2;  // enfants par page
+  const size_t pages = (columns.size() + per - 1) / per, page = std::min(d.page, pages - 1);
   // En-tête : les autres enfants à gauche, les poubelles à droite, le titre entre les deux.
   const int top = F_TINY.height + 6, pill = F_TINY.height + 3;
   const int left = pages > 1 ? X(80) : X(4), right = d.bins != BINS_NONE ? X(230) : X(316);
@@ -628,17 +643,18 @@ size_t routine(const HpDash& d) {
     textMid(X(242), 2, X(66), done ? "Sorties" : "Poubelles", F_TINY, done ? P->good : P->warn, bg);
     zone(X(228), 0, X(92), pill + 10, ACT_BINS);
   }
-  const size_t shown = std::min<size_t>(2, columns.size() - page * 2);
-  const int width = columns.size() == 1 ? X(308) : X(151);
+  const size_t shown = std::min<size_t>(per, columns.size() - page * per);
+  const int across = static_cast<int>(std::min<size_t>(per, columns.size()));
+  const int width = HD ? (LCD_W - 16 - (across - 1) * 10) / across : columns.size() == 1 ? X(308) : X(151);
   const int gaugeY = top + F_SMALL.height + 2, firstRow = gaugeY + 10;
-  const int stepsShown = WIDE ? 4 : 3;  // 480x320 : une étape de plus par enfant
+  const int stepsShown = HD ? (TABS_Y - firstRow - 2) / 62 : WIDE ? 4 : 3;  // 480x320 : une étape de plus par enfant ; 960x540 : six
   const int rowStep = WIDE ? (TABS_Y - firstRow - 2) / stepsShown : 47, rowH = rowStep - 3;
   for (size_t k = 0; k < shown; ++k) {
-    const size_t index = page * 2 + k;
+    const size_t index = page * per + k;
     const dash::Column& c = columns[index];
-    const int x = X(6) + static_cast<int>(k) * X(157);
+    const int x = HD ? 8 + static_cast<int>(k) * (width + 10) : X(6) + static_cast<int>(k) * X(157);
     const uint16_t tone = c.tone == 0 ? P->good : c.tone == 1 ? P->warn : P->late;
-    const int gaugeW = X(76);
+    const int gaugeW = HD ? 160 : X(76);
     textLeft(x + 2, top, d.live ? width - gaugeW : width - 4, c.name, F_SMALL, P->text, P->bg);
     if (d.live) {
       const int w = std::min(textWidth(c.gauge.c_str(), F_TINY), gaugeW - 4);
@@ -675,15 +691,16 @@ size_t itemList(const HpDash& d, const std::vector<dash::Item>& list, const char
     return 0;
   }
   // 480x320 : cartes plus hautes, cinq rangées (quatre avec les pages) ; sinon quatre (ou trois).
-  const int fullRows = WIDE ? (TABS_Y - 4) / 46 : 4, pagedRows = WIDE ? (PAGER_Y - 6) / 46 : 3;
+  const int rowStep = HD ? 58 : 46;  // 960x540 : trois colonnes d'articles, deux de tâches, huit rangées
+  const int fullRows = WIDE ? (TABS_Y - 4) / rowStep : 4, pagedRows = WIDE ? (PAGER_Y - 6) / rowStep : 3;
   const size_t full = static_cast<size_t>(fullRows * cols);
   const bool paged = list.size() > full;
   const size_t per = paged ? static_cast<size_t>(pagedRows * cols) : full, pages = (list.size() + per - 1) / per, page = std::min(d.page, pages - 1);
   const int rows = paged ? pagedRows : fullRows, space = paged ? PAGER_Y - 2 : TABS_Y;
-  const int height = WIDE ? 42 : (space - 4) / rows - 4;
-  const int gap = WIDE ? 6 : X(157) - X(151);
+  const int height = HD ? 52 : WIDE ? 42 : (space - 4) / rows - 4;
+  const int gap = HD ? 10 : WIDE ? 6 : X(157) - X(151);
   const int cardW = cols == 1 ? LCD_W - 2 * X(6) : (LCD_W - 2 * X(6) - (cols - 1) * gap) / cols;
-  const int ystep = WIDE ? 46 : height + 4;
+  const int ystep = WIDE ? rowStep : height + 4;
   for (size_t k = 0; k < per && page * per + k < list.size(); ++k) {
     const size_t index = page * per + k;
     const dash::Item& item = list[index];
@@ -699,8 +716,8 @@ size_t itemList(const HpDash& d, const std::vector<dash::Item>& list, const char
   return page;
 }
 
-size_t shopping(const HpDash& d) { return itemList(d, d.shopping, "La liste est vide", 2); }
-size_t todo(const HpDash& d) { return itemList(d, d.todo, "Rien à faire !", 1); }
+size_t shopping(const HpDash& d) { return itemList(d, d.shopping, "La liste est vide", HD ? 3 : 2); }
+size_t todo(const HpDash& d) { return itemList(d, d.todo, "Rien à faire !", HD ? 2 : 1); }
 
 void more(const HpDash& d) {
   struct Choice {
@@ -990,6 +1007,9 @@ void weatherDaysWide(const HpDash& d, int bottom) {
 
 size_t weather(const HpDash& d) {
   if (!d.outlook.known || d.outlook.hours.empty() || d.outlook.days.empty()) return weatherBasic(d);
+#if LCD_W >= 900
+  return weatherHd(d);
+#endif
   const size_t page = std::min<size_t>(d.page, 1);
   const int bottom = PAGER_Y - 2;
 #if LCD_W >= 400
@@ -1002,6 +1022,10 @@ size_t weather(const HpDash& d) {
   pager(page, 2);
   return page;
 }
+
+#if LCD_W >= 900
+#include "screen_dash_hd.h"
+#endif
 
 }  // namespace
 
@@ -1076,6 +1100,7 @@ std::string hpDashSignature(const HpDash& d) {
       agendaDays();
       items(d.shopping);
       items(d.todo);
+      if (HD) outlook();  // 960x540 : les jours suivants sont sur l'accueil
       if (d.outlook.known) for (int v : {d.outlook.temp, static_cast<int>(d.outlook.sky), d.outlook.days.empty() ? -1 : d.outlook.days[0].pop}) number(v);
       break;
     case dash::AGENDA: agendaDays(); break;
@@ -1090,8 +1115,13 @@ std::string hpDashSignature(const HpDash& d) {
 
 size_t hpDashDraw(const HpDash& d) {
   nightNow = hpIsNight(d.minute);
+#ifdef HP_EPAPER
+  nightNow = false;
+  live = PAPER_COLORS;
+#else
   live = nightNow ? NIGHT_COLORS : DAY_COLORS;
   live.bg = liveBackground(d.minute, d.weather.known, d.weather.sky);
+#endif
   P = &live;
   zones.clear();
   drawRect(0, 0, LCD_W, TABS_Y, P->bg);
