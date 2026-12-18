@@ -83,3 +83,34 @@ Mascot dialogue, context selection, personality, poses, and visual assets should
 **Status:** Accepted
 
 A central never listens on the Internet (no port forwarding, no TLS server on the ESP32). It opens an outbound HTTPS long poll to a relay (`server/`, Go, behind nginx) that forwards a short allow-list of `/api/v1` requests from phones. Pairing, firmware update and peer admission stay local. Households have their own credentials on the relay (file or PocketBase); the relay address and credentials are set on the central and handed to the apps with the rest of the family configuration. Sharing between households (shared agenda, postcards) is store-and-forward data on the server, not tunnelling.
+
+## ADR-011 — Household messaging
+
+**Status:** Proposed
+
+Members of a household post short text messages to each other from the app; the central is the store, as for the rest of the household data, and messages go through the relay like any other request.
+
+**Conversations** are derived from the family configuration, nobody creates them:
+
+- `foyer`: every member, adults and children;
+- `adultes`: validated adults only;
+- `dm.<a>.<b>`: two members (ids sorted), for every pair, children included.
+
+Free groups and conversations with other households (`ext.…`, cousins, grandparents) come later, with the link between households on the relay (ADR-010: store-and-forward on the server). The identifiers leave room for them.
+
+**Messages** have an id chosen by the sending device (so a retry is never posted twice), a conversation, an author (the member of the device, set by the central, not trusted from the client), a time (the device's, refused if more than 5 minutes ahead of the central's clock) and a text (at most 1000 characters, no files in this first version). A message is never edited. Its author can delete it (from any of their devices); the deletion is kept as a short tombstone so that other devices drop it.
+
+**Read receipts**: for each member and conversation the central keeps the last message read (one small record, updated by the member's devices). The app shows unread counts and « Lu par … » under the last messages.
+
+**Retention**: 30 days. The central drops older messages and their tombstones; the apps do the same with their local copy.
+
+**Storage and API**: messages are not entities of the sync core. The core keeps every entity in RAM (`SyncCore::entities_`), and a month of messages would not fit in a central without PSRAM. They go to an append-only file on the storage (SD card, or the FAT partition of the T5), with a small index in RAM, compacted when old messages expire. Their own endpoints, added to the relay allow-list:
+
+- `GET /api/v1/messages?since=<seq>`: messages, deletions and read receipts after a sequence number, only for the conversations the device's member is part of, in pages;
+- `POST /api/v1/messages`: post (idempotent by message id);
+- `POST /api/v1/messages/delete`: delete one's own message;
+- `POST /api/v1/messages/read`: move one's read pointer.
+
+**Rights**, checked by the central on every call: the device must be identified as a member and validated (adult or child); `adultes` is reserved to adults; a `dm` only to its two members; children can write everywhere they can read. Messages are stored in clear on the central (not end-to-end encrypted): anyone holding the card can read them.
+
+**Not in the first version**: notifications that wake the phone (Web Push needs a push service: the relay could send them later), conversations between households, pictures, centrals' screens (a later step: unread count and last message, more room on the T5). Whether the Waveshare C6 (10 KB left in its firmware slot) can host the messages as a primary central is to be measured.
