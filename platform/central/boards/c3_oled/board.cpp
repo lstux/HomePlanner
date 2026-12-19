@@ -1,4 +1,4 @@
-// ESP32-C3 super mini : OLED SH1106 128x64 en I2C (image en mémoire, 1 Ko, envoyée par lcdPresent), microSD en SPI, boutons.
+// ESP32-C3 super mini : OLED 128x64 en I2C (SSD1306 ou SH1106) (image en mémoire, 1 Ko, envoyée par lcdPresent), microSD en SPI, boutons.
 // Les broches viennent de la NVS (commande série « pins ») ou, à défaut, de board_config.h.
 #include "board.h"
 #include <Preferences.h>
@@ -11,7 +11,7 @@
 
 namespace {
 HpPins pins = {HP_DEFAULT_SDA, HP_DEFAULT_SCL, HP_DEFAULT_SD_SCK, HP_DEFAULT_SD_MISO, HP_DEFAULT_SD_MOSI, HP_DEFAULT_SD_CS,
-               HP_DEFAULT_KEY_OK, HP_DEFAULT_KEY_BACK, HP_DEFAULT_KEY_UP, HP_DEFAULT_KEY_DOWN, HP_DEFAULT_OLED_ADDR};
+               HP_DEFAULT_KEY_OK, HP_DEFAULT_KEY_BACK, HP_DEFAULT_KEY_UP, HP_DEFAULT_KEY_DOWN, HP_DEFAULT_OLED_ADDR, HP_DEFAULT_OLED_CHIP};
 bool pinsLoaded = false;
 uint8_t fb[LCD_W * LCD_H / 8];  // une page = 8 lignes ; un octet = une colonne de 8 pixels (bit 0 en haut)
 bool oledOk = false, dirty = false, asleep = false;
@@ -31,6 +31,8 @@ void loadPins() {
   if (!p.begin("hp_pins", true)) return;
   for (const Field& f : kFields) *f.pin = static_cast<int8_t>(p.getChar(f.name, *f.pin));
   pins.addr = p.getUChar("addr", pins.addr);
+  pins.chip = p.getUShort("chip", pins.chip);
+  if (pins.chip != 1106) pins.chip = 1306;
   p.end();
 }
 
@@ -47,7 +49,7 @@ const HpPins& hpPins() {
   return pins;
 }
 
-// « pins » : montre les broches ; « pins sda=8 scl=9 ok=3 addr=0x3d » : les change puis redémarre ; « pins reset » : défaut.
+// « pins » : montre les broches ; « pins sda=8 scl=9 ok=3 addr=0x3d chip=1106 » : les change puis redémarre ; « pins reset » : défaut.
 void boardPinsCommand(const String& line) {
   loadPins();
   String args = line.substring(4);
@@ -72,6 +74,10 @@ void boardPinsCommand(const String& line) {
         const String name = pair.substring(0, eq);
         const long value = strtol(pair.substring(eq + 1).c_str(), nullptr, 0);
         bool known = false;
+        if (name == "chip" && (value == 1306 || value == 1106)) {
+          p.putUShort("chip", static_cast<uint16_t>(value));
+          known = true;
+        }
         if (name == "addr" && value > 0 && value < 0x80) {
           p.putUChar("addr", static_cast<uint8_t>(value));
           known = true;
@@ -90,7 +96,7 @@ void boardPinsCommand(const String& line) {
     delay(200);
     ESP.restart();
   }
-  Serial.printf("[PINS] sda=%d scl=%d addr=0x%02X sck=%d miso=%d mosi=%d cs=%d ok=%d back=%d up=%d down=%d (-1 : absent)\n", pins.sda, pins.scl,
+  Serial.printf("[PINS] chip=%u sda=%d scl=%d addr=0x%02X sck=%d miso=%d mosi=%d cs=%d ok=%d back=%d up=%d down=%d (-1 : absent)\n", pins.chip, pins.sda, pins.scl,
                 pins.addr, pins.sck, pins.miso, pins.mosi, pins.cs, pins.ok, pins.back, pins.up, pins.down);
   Serial.println("[PINS] change : pins sda=20 scl=21 ok=9 ... (puis redémarrage) ; pins reset : valeurs par défaut");
 }
@@ -119,7 +125,7 @@ void lcdPresent() {
   dirty = false;
   for (int page = 0; page < LCD_H / 8; ++page) {
     command(static_cast<uint8_t>(0xB0 + page));
-    command(0x02);  // SH1106 : 132 colonnes, l'écran commence à la colonne 2
+    command(pins.chip == 1106 ? 0x02 : 0x00);  // SH1106 : 132 colonnes, l'écran commence à la colonne 2
     command(0x10);
     for (int col = 0; col < LCD_W; col += 16) {
       Wire.beginTransmission(pins.addr);
@@ -155,14 +161,22 @@ bool boardInit() {
     Serial.printf("[OLED] nothing at 0x%02X on SDA %d / SCL %d : check the wiring or « pins »\n", pins.addr, pins.sda, pins.scl);
     return false;
   }
-  static const uint8_t init[] = {0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0xAD, 0x8B, 0xA1, 0xC8, 0xDA, 0x12,
-                                 0x81, 0xCF, 0xD9, 0x22, 0xDB, 0x40, 0xA4, 0xA6, 0xAF};
-  for (uint8_t c : init) command(c);
+  // Séquences d'allumage : la grande différence est l'alimentation de l'écran. Le SSD1306 a besoin de sa pompe de charge
+  // (0x8D 0x14), sans quoi il reste noir ; le SH1106 a son convertisseur (0xAD 0x8B).
+  static const uint8_t ssd1306[] = {0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0x8D, 0x14, 0x20, 0x02, 0xA1, 0xC8,
+                                    0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1, 0xDB, 0x40, 0xA4, 0xA6, 0x2E, 0xAF};
+  static const uint8_t sh1106[] = {0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0xAD, 0x8B, 0xA1, 0xC8, 0xDA, 0x12,
+                                   0x81, 0xCF, 0xD9, 0x22, 0xDB, 0x40, 0xA4, 0xA6, 0xAF};
+  if (pins.chip == 1106)
+    for (uint8_t c : sh1106) command(c);
+  else
+    for (uint8_t c : ssd1306) command(c);
   oledOk = true;
   memset(fb, 0, sizeof(fb));
   dirty = true;
   lcdPresent();
-  Serial.printf("[OLED] SH1106 ready at 0x%02X (SDA %d, SCL %d)\n", pins.addr, pins.sda, pins.scl);
+  Serial.printf("[OLED] %s ready at 0x%02X (SDA %d, SCL %d) ; black screen ? try « pins chip=%d »\n", pins.chip == 1106 ? "SH1106" : "SSD1306",
+                pins.addr, pins.sda, pins.scl, pins.chip == 1106 ? 1306 : 1106);
   return true;
 }
 

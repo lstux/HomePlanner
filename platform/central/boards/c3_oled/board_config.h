@@ -1,4 +1,4 @@
-// ESP32-C3 super mini + écran OLED SH1106 128x64 (I2C), 4 boutons vers la masse, carte microSD en SPI, capteur BMP/BME en option.
+// ESP32-C3 super mini + écran OLED 128x64 en I2C (SSD1306, le plus courant en 0,96″, ou SH1106 : « pins chip=1106 »), 4 boutons vers la masse, carte microSD en SPI, capteur BMP/BME en option.
 // Le câblage est libre sur cette carte : les broches ci-dessous sont celles par défaut, et chacune se change sans recompiler
 // (commande série « pins », gardée en NVS ; voir board.cpp et le README).
 #pragma once
@@ -24,6 +24,7 @@
 #define HP_DEFAULT_SDA 21
 #define HP_DEFAULT_SCL 20
 #define HP_DEFAULT_OLED_ADDR 0x3C
+#define HP_DEFAULT_OLED_CHIP 1306  // contrôleur de l'écran : 1306 (SSD1306) ou 1106 (SH1106)
 #define HP_DEFAULT_SD_SCK 8
 #define HP_DEFAULT_SD_MISO 7
 #define HP_DEFAULT_SD_MOSI 9
@@ -37,7 +38,8 @@
 #include <stdint.h>
 struct HpPins {
   int8_t sda, scl, sck, miso, mosi, cs, ok, back, up, down;
-  uint8_t addr;  // adresse I2C de l'écran
+  uint8_t addr;   // adresse I2C de l'écran
+  uint16_t chip;  // 1306 ou 1106
 };
 const HpPins& hpPins();
 #endif

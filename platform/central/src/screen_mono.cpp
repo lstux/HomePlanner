@@ -1,4 +1,4 @@
-// Écrans 128x64 en 1 bit (OLED SH1106 de l'ESP32-C3 super mini) : blanc sur noir, mascottes en 48 px (images_mono.h).
+// Écrans 128x64 en 1 bit (OLED SSD1306 ou SH1106 de l'ESP32-C3 super mini) : blanc sur noir, mascottes en 48 px (images_mono.h).
 // Mêmes fonctions que screen.cpp (portrait) et screen_wide.cpp (paysage) ; la carte choisit avec HP_MONO.
 #include "board_config.h"
 #ifdef HP_MONO
