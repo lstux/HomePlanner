@@ -8,7 +8,7 @@ One common core (`src/`) and one folder per board (`boards/<board>/`):
 | `lilygo-t-hmi` — LilyGo T-HMI (ESP32-S3) | 320×240 landscape, 8-bit parallel | touch + BOOT button | `flash/` (menu « Appareil ») |
 | `onx3248g035` — Open Nextion ONX3248G035 (ESP32-S3) | 480×320 landscape, SPI (full-screen layout) | touch + BOOT button | `flash/` (menu « Appareil ») |
 | `lilygo-t5` — LilyGo T5 4.7" e-paper (ESP32-WROVER-E, not S3) | 960×540 e-paper, 16 grey levels, drawn at full resolution | 3 side buttons + BOOT (touch panel not read yet) | `flash/` (menu « Appareil ») |
-| `c3-oled` — ESP32-C3 super mini + OLED SH1106 (free wiring) | 128×64 monochrome, I2C | OK (= BOOT), back, up, down buttons | `flash/` (menu « Appareil ») |
+| `c3-oled` — ESP32-C3 super mini + OLED SSD1306 or SH1106 (free wiring) | 128×64 monochrome, I2C | OK (= BOOT), back, up, down buttons | `flash/` (menu « Appareil ») |
 
 Status: the C6 and the T-HMI run; the T-HMI dashboard (0.16.0) and the ONX3248G035 (0.19.0) have only been checked with the screen tests on a PC and a build.
 
@@ -30,10 +30,10 @@ The screen is used in landscape (480×320), but the layouts are drawn for 320×2
 
 ## ESP32-C3 super mini + OLED 128×64
 
-ESP32-C3 (4 MB flash, no PSRAM) wired by hand to a SH1106 OLED (I2C), four buttons to ground and a microSD reader (SPI); optional BMP/BME sensor not supported yet. Not tested on hardware yet: only built in CI and checked with the screen tests.
+ESP32-C3 (4 MB flash, no PSRAM) wired by hand to a 128×64 OLED (I2C, SSD1306 by default, the usual 0.96″ controller, or SH1106: `pins chip=1106`; an SSD1306 driven as a SH1106 stays black, its charge pump is never switched on), four buttons to ground and a microSD reader (SPI); optional BMP/BME sensor not supported yet. Not tested on hardware yet: only built in CI and checked with the screen tests.
 
 - **Pins:** free wiring, so the defaults in `boards/c3_oled/board_config.h` (the wiring of the first board: OLED SDA 21, SCL 20, address 0x3C; SD SCK 8, MISO 7, MOSI 9, CS 10; buttons OK 0, back 1, up 2, down 3) can be changed without rebuilding: serial monitor at 115200, `pins` shows them, `pins sda=8 scl=9 ok=3 addr=0x3d` stores new ones in NVS (namespace `hp_pins`) and restarts, `pins reset` goes back to the defaults, `-1` marks a part that is absent (no SD reader: `cs=-1`). Avoid GPIO 18 and 19 (USB); 2, 8 and 9 are read at boot (do not hold the button on 2 or BOOT during a reset). With the default wiring the SD card shares GPIO 9 with the BOOT button (do not press it while running) and GPIO 8 with the blue LED (it flickers during card accesses).
-- **Screen:** `HP_MONO`: `src/screen_mono.cpp` draws the usual screens (idle, routine with gauge, weather, info, pairing, messages) in 128×64, white on black, with 1-bit mascots in 48 px and sky icons in 24 px (`src/images_mono.h`, `python3 tools/gen_images.py mono`). `lcdBlit` thresholds the RGB565 drawing into a 1 KB frame buffer, `lcdPresent()` sends it over I2C (column offset 2 of the SH1106). Screen off = display off (`0xAE`); the brightness setting is the contrast.
+- **Screen:** `HP_MONO`: `src/screen_mono.cpp` draws the usual screens (idle, routine with gauge, weather, info, pairing, messages) in 128×64, white on black, with 1-bit mascots in 48 px and sky icons in 24 px (`src/images_mono.h`, `python3 tools/gen_images.py mono`). `lcdBlit` thresholds the RGB565 drawing into a 1 KB frame buffer, `lcdPresent()` sends it over I2C (column offset 2 on a SH1106). Screen off = display off (`0xAE`); the brightness setting is the contrast.
 - **Buttons:** OK is `HP_PIN_BUTTON` (what BOOT does on the other boards: info or pairing code, long press screen off, very long press forget the Wi-Fi); back returns to the idle screen, up and down wake the screen (a menu is still to come).
 - **Firmware size:** 4 MB like the C6, same partitions; no large font (`HP_NO_LARGE_FONT`). Relay and messaging are built in.
 
