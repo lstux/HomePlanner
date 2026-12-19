@@ -18,18 +18,20 @@
 #define HP_PIN_BUTTON (hpPins().ok)
 #define HP_BUTTON_NAME "OK"
 
-// Broches par défaut (GPIO de l'ESP32-C3). Éviter 18 et 19 (USB) ; 2, 8 et 9 sont lues au démarrage (rester au repos à 1).
-#define HP_DEFAULT_SDA 20
-#define HP_DEFAULT_SCL 21
+// Broches par défaut (GPIO de l'ESP32-C3) : le câblage de la première carte montée. Éviter 18 et 19 (USB) ; 2, 8 et 9 sont
+// lues au démarrage (rester au repos à 1) : ne pas tenir le bouton de GPIO 2 ni BOOT pendant un reset. La carte SD utilise 8
+// (la LED bleue de la carte clignote pendant les accès) et 9 (partagée avec le bouton BOOT : ne pas l'appuyer en marche).
+#define HP_DEFAULT_SDA 21
+#define HP_DEFAULT_SCL 20
 #define HP_DEFAULT_OLED_ADDR 0x3C
-#define HP_DEFAULT_SD_SCK 4
-#define HP_DEFAULT_SD_MISO 5
-#define HP_DEFAULT_SD_MOSI 6
-#define HP_DEFAULT_SD_CS 7
-#define HP_DEFAULT_KEY_OK 9     // le bouton BOOT de la carte
-#define HP_DEFAULT_KEY_BACK 10
-#define HP_DEFAULT_KEY_UP 0
-#define HP_DEFAULT_KEY_DOWN 1
+#define HP_DEFAULT_SD_SCK 8
+#define HP_DEFAULT_SD_MISO 7
+#define HP_DEFAULT_SD_MOSI 9
+#define HP_DEFAULT_SD_CS 10
+#define HP_DEFAULT_KEY_OK 0
+#define HP_DEFAULT_KEY_BACK 1
+#define HP_DEFAULT_KEY_UP 2
+#define HP_DEFAULT_KEY_DOWN 3
 
 #ifdef __cplusplus
 #include <stdint.h>
