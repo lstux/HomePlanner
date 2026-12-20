@@ -9,6 +9,9 @@
 #include "gfx.h"
 #include "epd_highlevel.h"
 #include "epdiy.h"
+extern "C" {
+#include "render.h"  // epd_renderer_init / epd_renderer_deinit : allumer et éteindre le pilote sans redéclarer la carte
+}
 #include "esp_heap_caps.h"
 #include "esp_vfs_fat.h"
 #include "wear_levelling.h"
@@ -21,6 +24,37 @@ constexpr int kClearEvery = 60;                 // un effacement complet (qui cl
 EpdiyHighlevelState hl;
 uint8_t* fb = nullptr;
 bool epdOk = false, dirty = false, flipped = false;
+// Le pilote (table de 64 Ko, tâches et tampons DMA, ~100 Ko de mémoire interne) n'est allumé que pendant un rafraîchissement :
+// le reste du temps, cette mémoire sert au Wi-Fi et aux connexions HTTPS (météo, mises à jour), qui échouaient faute de place.
+bool rendererOn = false;
+int batteryMv = -1;  // tension de la batterie (mV), lue pendant que l'écran est alimenté ; -1 : pas de mesure
+
+void rendererStart() {
+  if (rendererOn) return;
+  epd_renderer_init(EPD_LUT_64K, nullptr);
+  rendererOn = true;
+}
+
+void rendererStop() {
+  if (!rendererOn) return;
+  epd_renderer_deinit();
+  rendererOn = false;
+}
+
+void logMemory(const char* when) {
+  Serial.printf("[MEM] %s : internal free %u, largest block %u, PSRAM free %u\n", when,
+                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                static_cast<unsigned>(ESP.getFreePsram()));
+}
+
+// La batterie est sur GPIO 36 derrière un pont diviseur par 2, alimenté seulement avec l'écran (epd_poweron).
+void readBattery() {
+  uint32_t total = 0;
+  for (int i = 0; i < 8; ++i) total += analogReadMilliVolts(36);
+  const int mv = static_cast<int>(total / 8) * 2;
+  batteryMv = mv > 2500 ? mv : -1;  // en dessous : pas de batterie branchée (ou alimentation USB seule)
+}
 int updates = 0;
 bool touchSeen = false;
 wl_handle_t wear = WL_INVALID_HANDLE;
@@ -84,6 +118,7 @@ bool boardInit() {
   buildLevels();
   // Table de 64 Ko : sur un ESP32 (sortie I2S), la mise à jour par différence (epd_hl_update_screen) n'a pas de version 1 Ko.
   epd_init(&epd_board_lilygo_t5_47, &ED047TC1, EPD_LUT_64K);
+  rendererOn = true;
   hl = epd_hl_init(EPD_BUILTIN_WAVEFORM);
   fb = epd_hl_get_framebuffer(&hl);
   if (!fb) {
@@ -96,7 +131,11 @@ bool boardInit() {
   delay(150);
   probeTouch();
   epd_fullclear(&hl, kTemperature);  // l'écran garde l'image d'avant la coupure : on repart d'un blanc propre
+  readBattery();
   epd_poweroff();
+  logMemory("display on");
+  rendererStop();
+  logMemory("display off");
   Serial.printf("[BOARD] e-paper %dx%d ready, free heap %u, PSRAM %u\n", epd_width(), epd_height(), static_cast<unsigned>(ESP.getFreeHeap()),
                 static_cast<unsigned>(ESP.getFreePsram()));
   drawFill(hpTheme().bg);
@@ -108,6 +147,7 @@ void lcdPresent() {
   if (!epdOk || !dirty) return;
   dirty = false;
   const uint32_t started = millis();
+  rendererStart();
   epd_poweron();
   if (++updates % kClearEvery == 0) {
     // Effacement complet : le tampon est conservé, puis redessiné en entier.
@@ -120,7 +160,10 @@ void lcdPresent() {
     }
   }
   const EpdDrawError error = epd_hl_update_screen(&hl, MODE_GC16, kTemperature);
+  readBattery();
   epd_poweroff();
+  rendererStop();
+  if (updates % 10 == 1) logMemory("after update");
   Serial.printf("[EPD] update %d : %s, %u ms\n", updates, error == EPD_DRAW_SUCCESS ? "ok" : "ERROR", static_cast<unsigned>(millis() - started));
 }
 
@@ -148,3 +191,11 @@ bool sdMount() {
   Serial.println("[STORAGE] flash FAT partition mounted");
   return true;
 }
+
+// Batterie : pourcentage approché d'après la tension d'un Li-ion (3,3 V vide, 4,15 V pleine) ; -1 sans mesure.
+int boardBatteryPercent() {
+  if (batteryMv < 0) return -1;
+  const int percent = (batteryMv - 3300) * 100 / (4150 - 3300);
+  return percent < 0 ? 0 : percent > 100 ? 100 : percent;
+}
+int boardBatteryMv() { return batteryMv; }

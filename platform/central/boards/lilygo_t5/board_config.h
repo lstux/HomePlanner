@@ -11,6 +11,7 @@
 #define HP_HAS_TOUCH 1    // mise en page à onglets ; le tactile (optionnel sur cette carte) n'est pas encore lu : boutons seulement
 #define SD_MOUNT "/sd"    // pas de microSD : la « carte » est une partition FAT de la flash (partition « storage »)
 #define HP_CAN_FLIP 1     // boardFlip() : tourne l'image de 180°
+#define HP_HAS_BATTERY 1  // boardBatteryPercent() : batterie sur GPIO 36
 // Boutons du côté de la carte, entrées seules : reliés à la masse (pas de résistance interne). Onglet précédent / suivant.
 // Pas de bouton BOOT utilisable : IO0 est la ligne STR de l'écran (elle bascule à chaque rafraîchissement). Le bouton IO35
 // le remplace : appui court = page suivante (ou code d'appairage), appui long = oubli du Wi-Fi, comme BOOT ailleurs.

@@ -24,6 +24,8 @@ struct HpDash {
   HpBins bins = BINS_NONE;
   std::string binsWhen, binsNames;
   bool satellite = false;                             // pas d'appairage de téléphone sur un satellite
+  bool place = false;                                 // un lieu est choisi pour la météo
+  int battery = -1;                                   // batterie en % (par pas de 5), -1 : pas de batterie
 };
 
 enum HpAction { ACT_NONE, ACT_TAB, ACT_BINS, ACT_STEP, ACT_ITEM, ACT_PAGE, ACT_PAIR, ACT_INFO, ACT_OFF };
