@@ -137,6 +137,21 @@ void hdWeatherCard(const HpDash& d, int x, int y, int w, int h) {
   zone(x, y, w, h, ACT_TAB, dash::WEATHER);
 }
 
+// Batterie : pile dessinée (remplie selon le niveau) et pourcentage, centrés dans [x, x + w).
+int hdBattery(int x, int w, int y, int percent) {
+  char text[16];
+  snprintf(text, sizeof(text), "%d %%", percent);
+  const int iw = 40, ih = 20, gap = 8, tw = textWidth(text, F_TINY), left = x + (w - iw - 4 - gap - tw) / 2;
+  const int top = y + (F_TINY.height - ih) / 2;
+  drawRect(left, top, iw, ih, P->text);
+  drawRect(left + 2, top + 2, iw - 4, ih - 4, P->bg);
+  const int fill = (iw - 8) * percent / 100;
+  if (fill > 0) drawRect(left + 4, top + 4, fill, ih - 8, P->text);
+  drawRect(left + iw, top + ih / 2 - 4, 4, 8, P->text);
+  textLeft(left + iw + 4 + gap, y, tw + 2, text, F_TINY, P->text, P->bg);
+  return F_TINY.height + 4;
+}
+
 void homeHd(const HpDash& d) {
   const bool night = isNight(d);
   char text[64];
@@ -148,6 +163,7 @@ void homeHd(const HpDash& d) {
     snprintf(text, sizeof(text), "%s %d %s", kLongDays[d.weekday % 7], d.day, kLongMonths[(d.month + 11) % 12]);
     textMid(0, y, HD_COL_A, text, F_SMALL, P->muted, P->bg);
     y += F_SMALL.height;
+    if (d.battery >= 0) y += 4 + hdBattery(0, HD_COL_A, y + 4, d.battery);
   } else {
     textMid(0, y + 20, HD_COL_A, "Home", F_LARGE, P->text, P->bg);
     y += 20 + F_LARGE.height;

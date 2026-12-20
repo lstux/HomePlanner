@@ -755,7 +755,7 @@ size_t weatherBasic(const HpDash& d) {
   }
   if (!d.weather.known) {
     textMid(0, Y(80), LCD_W, "Météo indisponible", F_MEDIUM, P->muted, P->bg);
-    textMid(0, Y(112), LCD_W, "Choisis la ville dans l'application", F_SMALL, P->muted, P->bg);
+    textMid(0, Y(112), LCD_W, d.place ? "Pas de réponse du service météo" : "Choisis la ville dans l'application", F_SMALL, P->muted, P->bg);
     if (indoor[0]) textMid(0, Y(160), LCD_W, indoor, F_MEDIUM, P->text, P->bg);
     return 0;
   }
@@ -1045,6 +1045,8 @@ std::string hpDashSignature(const HpDash& d) {
   number(d.tab);
   number(d.page);
   number(backgroundKey(d));
+  number(d.battery);
+  number(d.place);
   number(d.bins);
   if (d.bins != BINS_NONE) word(d.binsWhen + d.binsNames);
   const auto agendaDays = [&] {

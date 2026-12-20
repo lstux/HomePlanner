@@ -318,6 +318,12 @@ static void testDash() {
   d.env.known = true; d.env.tenths = 213; d.env.humidity = 48; d.env.pressure = 1012;
   assert(hpDashSignature(d) != noEnv);
   hpDashDraw(d); save("accueil-maison");
+  // Batterie (T5) : dans la signature ; affichée sous la date en 960x540.
+  const std::string noBattery = hpDashSignature(d);
+  d.battery = 75;
+  assert(hpDashSignature(d) != noBattery);
+  hpDashDraw(d); save("accueil-batterie");
+  d.battery = -1;
   d.env.tenths = -5; d.env.humidity = -1;  // sous zéro, sans humidité (BMP)
   hpDashDraw(d); save("accueil-maison-bmp");
   d.weather.known = false;

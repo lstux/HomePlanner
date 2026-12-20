@@ -16,6 +16,10 @@ bool sdMounted();
 #ifdef HP_CAN_FLIP
 void boardFlip(bool flipped);    // retourne l'écran de 180° (le toucher suit)
 #endif
+#ifdef HP_HAS_BATTERY
+int boardBatteryPercent();  // niveau de la batterie (0 à 100), -1 sans batterie ou sans mesure
+int boardBatteryMv();
+#endif
 #ifdef HP_PIN_CONFIG
 void boardPinsCommand(const String& line);  // commande série « pins » : montre ou change les broches (cartes au câblage libre)
 #endif

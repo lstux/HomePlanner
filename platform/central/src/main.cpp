@@ -214,7 +214,11 @@ void drawScreen(){
   if(mode==hpui::IDLE){
     const hpui::Forecast& sky=hpWeather();char date[12]="";if(timeKnown)strftime(date,sizeof(date),"%Y-%m-%d",&t);
     board.tab=nav.tab;board.page=nav.page;board.minute=minute;board.day=t.tm_mday;board.month=t.tm_mon+1;board.weekday=t.tm_wday;
-    board.weather=sky;board.weather.known=timeKnown&&sky.known&&sky.date==date;
+    board.weather=sky;board.weather.known=timeKnown&&sky.known&&sky.date==date;board.place=hasPlace;
+#ifdef HP_HAS_BATTERY
+    {const int b=boardBatteryPercent();board.battery=b<0?-1:(b+2)/5*5;}
+#endif
+
     if(nav.tab==dash::WEATHER||nav.tab==dash::HOME){board.outlook=hpOutlook();board.outlook.known=board.outlook.known&&board.weather.known;}else board.outlook=hpui::Outlook();board.live=!views.empty();board.satellite=hpIsSatellite();
 #if HP_HAS_ENV
     board.env=HpEnv();
@@ -269,7 +273,11 @@ void drawScreen(){
 }
 void sendJson(int code,JsonDocument& doc){String body;serializeJson(doc,body);hpCors(server);server.send(code,"application/json; charset=utf-8",body);}
 void sendError(int code,const char* msg){StaticJsonDocument<192>d;d["ok"]=false;d["error"]=msg;sendJson(code,d);}
-void handleHealth(){StaticJsonDocument<1280>d;d["ok"]=true;d["product"]="Home";d["firmware"]=HP_FIRMWARE;d["board"]=HP_BOARD_ID;d["reset_reason"]=(int)esp_reset_reason();d["devices"]=hpDeviceCount();d["role"]=hpIsSatellite()?"satellite":"primary";if(hpIsSatellite()){d["primary"]=hpPrimaryAddress();d["primary_reachable"]=hpMirror().reachable;}d["protocol_version"]=1;d["schema_version"]=1;d["storage"]="sd-journal";d["sd_mounted"]=sdOk;d["journal_healthy"]=journalOk&&journal&&journal->healthy();d["wifi_connected"]=!apMode&&WiFi.status()==WL_CONNECTED;d["ap_mode"]=apMode;d["ip"]=(apMode?WiFi.softAPIP():WiFi.localIP()).toString();d["last_sequence"]=journal?journal->core().lastSequence():0;d["journal_bytes"]=journal?journal->bytes():0;d["journal_generation"]=rotation?rotation->generation():0;hpUpdateJson(d.createNestedObject("update"));sendJson(200,d);}
+void handleHealth(){StaticJsonDocument<1280>d;d["ok"]=true;d["product"]="Home";d["firmware"]=HP_FIRMWARE;d["board"]=HP_BOARD_ID;d["reset_reason"]=(int)esp_reset_reason();d["devices"]=hpDeviceCount();d["role"]=hpIsSatellite()?"satellite":"primary";if(hpIsSatellite()){d["primary"]=hpPrimaryAddress();d["primary_reachable"]=hpMirror().reachable;}d["protocol_version"]=1;d["schema_version"]=1;d["storage"]="sd-journal";d["sd_mounted"]=sdOk;d["journal_healthy"]=journalOk&&journal&&journal->healthy();d["wifi_connected"]=!apMode&&WiFi.status()==WL_CONNECTED;d["ap_mode"]=apMode;d["ip"]=(apMode?WiFi.softAPIP():WiFi.localIP()).toString();d["last_sequence"]=journal?journal->core().lastSequence():0;d["journal_bytes"]=journal?journal->bytes():0;d["journal_generation"]=rotation?rotation->generation():0;
+#ifdef HP_HAS_BATTERY
+if(boardBatteryMv()>0){d["battery_percent"]=boardBatteryPercent();d["battery_mv"]=boardBatteryMv();}
+#endif
+hpUpdateJson(d.createNestedObject("update"));sendJson(200,d);}
 void handleOptions(){hpCors(server);server.send(204,"text/plain","");}
 String portalPage(){return String(F("<!doctype html><html lang='fr'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>HomePlanner Wi-Fi</title><style>body{font:16px system-ui;max-width:520px;margin:32px auto;padding:0 18px;background:#101827;color:#f4f6fb}input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0;border-radius:8px;border:1px solid #526078}button{background:#49b6d2;color:#08121d;font-weight:700}</style><h1>HomePlanner</h1><p>Configuration du Wi-Fi</p><form method='post' action='/wifi'><button type='button' id='sc'>Rechercher les réseaux</button><div id='nets'></div><label>Réseau Wi-Fi (SSID)</label><input name='ssid' id='ssid' maxlength='32' required><label>Mot de passe</label><input name='password' type='password' maxlength='63'><button>Enregistrer et redémarrer</button></form><form method='post' action='/_cfg/appass'><h3>Mot de passe de ce point d\'accès</h3><p>Au moins 8 caractères. Vide : mot de passe par défaut.</p><input name='appass' type='password' minlength='8' maxlength='63'><button>Changer le mot de passe</button></form><p>Adresse du portail : 192.168.4.1</p><script>var n=document.getElementById('nets'),b=document.getElementById('sc');b.onclick=function(){b.disabled=true;b.textContent='Recherche…';fetch('/wifi/scan').then(function(r){return r.json()}).then(function(l){n.innerHTML='';l.forEach(function(w){var x=document.createElement('button');x.type='button';x.textContent=(w.lock?'🔒 ':'')+w.ssid+' ('+w.rssi+' dBm)';x.onclick=function(){document.getElementById('ssid').value=w.ssid};n.appendChild(x)});if(!l.length)n.textContent='Aucun réseau trouvé.'}).catch(function(){n.textContent='Recherche impossible.'}).then(function(){b.disabled=false;b.textContent='Rechercher les réseaux'})};</script></html>"));}
 bool setupOnly(){if(apMode)return true;server.send(403,"text/plain; charset=utf-8","Configuration possible uniquement depuis le point d'acces de la centrale (bouton BOOT 5 s).");return false;}
