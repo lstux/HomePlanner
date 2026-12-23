@@ -20,9 +20,12 @@ namespace {
 constexpr int kStride = LCD_W / 2;              // octets par ligne du tampon : deux pixels par octet
 constexpr size_t kBytes = static_cast<size_t>(kStride) * LCD_H;
 constexpr int kTemperature = 20;                // pas de capteur sur la carte : température de la pièce supposée
-constexpr int kClearEvery = 60;                 // un effacement complet (qui clignote) toutes les 60 mises à jour : efface les images rémanentes
+constexpr int kClearEvery = 10;                 // un effacement complet (qui clignote) toutes les 10 mises à jour partielles : efface les images rémanentes
+constexpr size_t kPageChange = kBytes / 5;      // plus d'un cinquième de l'écran modifié : autre page, effacement complet d'abord
 EpdiyHighlevelState hl;
 uint8_t* fb = nullptr;
+uint8_t* shown = nullptr;  // copie de ce que l'écran montre (en mémoire PSRAM) : permet de savoir combien l'image a changé
+int sinceClear = 0;
 bool epdOk = false, dirty = false, flipped = false;
 // Le pilote (table de 64 Ko, tâches et tampons DMA, ~100 Ko de mémoire interne) n'est allumé que pendant un rafraîchissement :
 // le reste du temps, cette mémoire sert au Wi-Fi et aux connexions HTTPS (météo, mises à jour), qui échouaient faute de place.
@@ -127,6 +130,8 @@ bool boardInit() {
   }
   epdOk = true;
   memset(fb, 0xFF, kBytes);
+  shown = static_cast<uint8_t*>(heap_caps_malloc(kBytes, MALLOC_CAP_SPIRAM));
+  if (shown) memset(shown, 0xFF, kBytes);
   epd_poweron();
   delay(150);
   probeTouch();
@@ -146,10 +151,18 @@ bool boardInit() {
 void lcdPresent() {
   if (!epdOk || !dirty) return;
   dirty = false;
+  size_t changed = kBytes;
+  if (shown) {
+    changed = 0;
+    for (size_t i = 0; i < kBytes; ++i) changed += fb[i] != shown[i];
+    if (changed == 0) return;  // redessiné à l'identique : inutile de rafraîchir (et de fatiguer l'écran)
+  }
   const uint32_t started = millis();
   rendererStart();
   epd_poweron();
-  if (++updates % kClearEvery == 0) {
+  ++updates;
+  if (changed > kPageChange || ++sinceClear >= kClearEvery) {
+    sinceClear = 0;
     // Effacement complet : le tampon est conservé, puis redessiné en entier.
     uint8_t* keep = static_cast<uint8_t*>(heap_caps_malloc(kBytes, MALLOC_CAP_SPIRAM));
     if (keep) memcpy(keep, fb, kBytes);
@@ -160,6 +173,7 @@ void lcdPresent() {
     }
   }
   const EpdDrawError error = epd_hl_update_screen(&hl, MODE_GC16, kTemperature);
+  if (shown) memcpy(shown, fb, kBytes);
   readBattery();
   epd_poweroff();
   rendererStop();
