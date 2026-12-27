@@ -1,4 +1,4 @@
-import { dateKey, suggestRoutine, evaluate, formatDuration, gauge, goKey, isDone, mark, stepTime, shiftStep, resolve, calmLabel } from "./routine.js";
+import { dateKey, suggestRoutine, routinesPaused, evaluate, formatDuration, gauge, goKey, isDone, mark, stepTime, shiftStep, resolve, calmLabel } from "./routine.js";
 import { pickLine, SPARE_IDEAS } from "./mascots.js";
 import { loadConfig, saveConfig, loadProgress, saveProgress, loadMeta, saveMeta } from "./store.js";
 import { defaultConfig } from "./data.js";
@@ -138,6 +138,10 @@ function render() {
   $("members").hidden = config.members.length < 2;
   $("routine-select").replaceChildren(...config.routines.map((x) => el("option", { value: x.id, textContent: `${x.icon} ${x.name}`, selected: x.id === r.id })));
 
+  const paused = routinesPaused(config, now);
+  $("home").classList.toggle("paused", paused);
+  $("pause-banner").hidden = !paused;
+  if (paused) $("pause-note").textContent = config.pauseUntil ? `Jusqu'au ${new Date(`${config.pauseUntil}T12:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} inclus.` : "Jusqu'à ce que tu les reprennes.";
   renderTiming(r, info);
   const doneButton = $("step-done");
   doneButton.hidden = !info.next || info.state === "done";
@@ -263,6 +267,9 @@ function renderPeople() {
 function renderSettings() {
   renderPeople();
   $("holidays").checked = draft.holidays;
+  $("pause").checked = Boolean(draft.pause);
+  $("pause-until-row").hidden = !draft.pause;
+  $("pause-until").value = draft.pauseUntil || "";
   const open = new Set([...$("routine-list").querySelectorAll("details[open]")].map((d) => d.dataset.id));
   $("routine-list").replaceChildren(...draft.routines.map((r) => {
     const days = el("div", { className: "days" }, ...DAYS.map((name, day) => {
@@ -501,7 +508,9 @@ $("cancel-settings").onclick = () => { showMoment(); central.sync(); };
 $("add-member").onclick = () => { draft.members.push({ id: uid(), name: "" }); renderSettings(); };
 $("add-adult").onclick = () => { (draft.adults ||= []).push({ id: uid(), name: "" }); renderSettings(); };
 $("holidays").onchange = (e) => (draft.holidays = e.target.checked);
-$("reset-config").onclick = () => { if (confirm("Revenir aux routines par défaut ?")) { draft = { ...defaultConfig(), adults: draft.adults, screens: draft.screens, updates: draft.updates }; renderSettings(); } };
+$("pause").onchange = (e) => { draft.pause = e.target.checked; if (!draft.pause) draft.pauseUntil = ""; renderSettings(); };
+$("pause-until").onchange = (e) => (draft.pauseUntil = e.target.value);
+$("reset-config").onclick = () => { if (confirm("Revenir aux routines par défaut ?")) { draft = { ...defaultConfig(), adults: draft.adults, screens: draft.screens, updates: draft.updates, pause: draft.pause, pauseUntil: draft.pauseUntil }; renderSettings(); } };
 $("save-settings").onclick = () => {
   if (!adult()) return;
   draft.members.forEach((m, i) => (m.name = m.name.trim() || `Enfant ${i + 1}`));
@@ -512,6 +521,14 @@ $("save-settings").onclick = () => {
   config = draft; manualRoutine = null; reaction = null;
   if (!saveConfig(config)) { alert("Impossible d'enregistrer sur cet appareil."); return; }
   showMoment(); central.sync();
+};
+$("pause-resume").onclick = () => {
+  if (!adult()) return;
+  const next = { ...config, pause: false, pauseUntil: "" };
+  meta.dirty = true; saveMeta(meta);
+  config = next; manualRoutine = null; reaction = null;
+  if (!saveConfig(config)) { alert("Impossible d'enregistrer sur cet appareil."); return; }
+  render(); central.sync();
 };
 $("backup-export").onclick = () => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(makeBackup(config, lists), null, 1)], { type: "application/json" }));

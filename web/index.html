@@ -86,6 +86,11 @@
 
   <main id="home" hidden>
     <div class="side-a routine-a">
+      <section id="pause-banner" class="pause-banner" hidden>
+        <img src="./mascots/kids/fox-sleep.webp" alt="" width="72" height="72">
+        <div><strong>Routines en pause</strong><small id="pause-note"></small>
+          <button id="pause-resume" class="button" type="button">Reprendre les routines</button></div>
+      </section>
       <button id="weather-chip" class="weather-chip" type="button" hidden></button>
       <section id="bins-reminder" class="bins-reminder" hidden>
         <img data-mascot="rabbit-think" src="./mascots/kids/rabbit-think.webp" alt="" width="64" height="64">
@@ -285,6 +290,8 @@
     <section class="panel" data-pane="routines" hidden>
       <h2>Routines</h2>
       <label class="inline"><input id="holidays" type="checkbox"> Mode vacances</label>
+      <label class="inline"><input id="pause" type="checkbox"> Mettre les routines en pause</label>
+      <label class="inline" id="pause-until-row" hidden>Jusqu'au (inclus, facultatif) <input id="pause-until" type="date"></label>
       <div id="routine-list"></div>
       <button id="reset-config" class="link" type="button">Revenir aux routines par défaut</button>
     </section>

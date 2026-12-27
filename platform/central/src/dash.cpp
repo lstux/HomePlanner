@@ -243,6 +243,11 @@ Routine routine(const std::string& familyJson, const std::map<std::string, std::
   Routine out;
   hp::Config config;
   if (!hp::parseConfig(familyJson.c_str(), config)) return out;
+  if (hp::routinesPaused(config, now.date)) {
+    out.paused = true;
+    out.title = "Routines en pause";
+    return out;
+  }
   const hp::Routine& r = config.routines[hp::suggestRoutine(config, now.weekday, now.minute)];
   char title[96];
   snprintf(title, sizeof(title), "%s · %s %02d:%02d", r.name.c_str(), r.deadline_label.c_str(), r.deadline / 60, r.deadline % 60);

@@ -34,6 +34,8 @@ struct Config {
   std::vector<Member> members;
   std::vector<Routine> routines;
   bool holidays = false;
+  bool paused = false;       // routines en pause (vacances, maladie…)
+  std::string paused_until;  // dernier jour de la pause (AAAA-MM-JJ) ; vide : sans fin
   bool valid() const { return !members.empty() && !routines.empty(); }
 };
 
@@ -70,6 +72,8 @@ bool parseConfig(const char* json, Config& config);
 
 // Index of the routine for this day (0 = Sunday) and time; config must be valid.
 size_t suggestRoutine(const Config& config, int weekday, int minute_of_day);
+// Les routines sont-elles en pause ce jour-là (AAAA-MM-JJ) ? La date de fin est incluse.
+bool routinesPaused(const Config& config, const std::string& date);
 
 bool isDone(const Marks& marks, const std::string& step);
 int64_t nextMark(int64_t previous, bool checked, int64_t now_ms);

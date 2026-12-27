@@ -171,3 +171,14 @@ test("message calme sans chiffres", () => {
   assert.equal(calmLabel({ state: "tight" }), "Bientôt l'heure");
   assert.equal(calmLabel({ state: "done" }), "Bravo !");
 });
+
+test("routinesPaused : pause sans fin, jusqu'à une date incluse, et reprise", async () => {
+  const { routinesPaused } = await import("../routine.js");
+  const day = (d) => new Date(2026, 11, d, 12);
+  assert.equal(routinesPaused({ pause: false }, day(27)), false);
+  assert.equal(routinesPaused({}, day(27)), false);
+  assert.equal(routinesPaused({ pause: true }, day(27)), true);
+  assert.equal(routinesPaused({ pause: true, pauseUntil: "" }, day(31)), true);
+  assert.equal(routinesPaused({ pause: true, pauseUntil: "2026-12-31" }, day(31)), true);
+  assert.equal(routinesPaused({ pause: true, pauseUntil: "2026-12-31" }, new Date(2027, 0, 1, 7)), false);
+});

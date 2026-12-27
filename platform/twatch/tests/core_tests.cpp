@@ -64,6 +64,14 @@ void testRoutines() {
   assert(hp::suggestRoutine(config, 6, 7 * 60) == 0);  // no match: first of the period
   config.holidays = true;
   assert(hp::suggestRoutine(config, 1, 7 * 60) == 2);
+  assert(!hp::routinesPaused(config, "2026-12-27"));
+  assert(hp::parseConfig(R"({"version":1,"pause":true,"pauseUntil":"2026-12-31","members":[{"id":"m1","name":"Zoé"}],
+ "routines":[{"id":"r","name":"R","period":"morning","days":[1],"deadline":"08:10","steps":[]}]})", config));
+  assert(hp::routinesPaused(config, "2026-12-27") && hp::routinesPaused(config, "2026-12-31"));
+  assert(!hp::routinesPaused(config, "2027-01-01"));  // reprise le lendemain de la date
+  config.paused_until.clear();
+  assert(hp::routinesPaused(config, "2030-01-01"));  // sans date : sans fin
+  assert(hp::parseConfig(kConfig, config));
 
   hp::Marks marks;
   const hp::Routine& r = config.routines[0];

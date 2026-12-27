@@ -39,3 +39,12 @@ test("la nuit commence après la routine du soir", () => {
   assert.equal(greeting(config, at(4, 0)).night, true);
   assert.equal(greeting(config, at(8, 0)).night, false);
 });
+
+test("routines en pause : plus de routine en cours ni annoncée, la reprise est automatique", () => {
+  const paused = { ...config, pause: true, pauseUntil: "2026-12-30" };
+  const at = (d, h) => new Date(2026, 11, d, h, 30);
+  assert.deepEqual(activeMembers(config, { done: {} }, at(28, 7)), ["m1"]);
+  assert.deepEqual(activeMembers(paused, { done: {} }, at(28, 7)), []);
+  assert.equal(nextRoutine(paused, at(28, 7)), null);
+  assert.notEqual(nextRoutine(paused, at(30, 19)), null); // demain (31) : la pause est finie le 30
+});

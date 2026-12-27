@@ -35,7 +35,7 @@ Pose poseOfStep(const std::string& id) {
 std::vector<RoutineView> routineViews(const hp::Config& config, const std::map<std::string, std::string>& progress,
                                       const Moment& now) {
   std::vector<RoutineView> views;
-  if (!config.valid()) return views;
+  if (!config.valid() || hp::routinesPaused(config, now.date)) return views;
   const hp::Routine& routine = config.routines[hp::suggestRoutine(config, now.weekday, now.minute)];
   if (now.minute > routine.deadline + AFTER_MIN) return views;
   const bool window = now.minute >= routine.deadline - BEFORE_MIN;

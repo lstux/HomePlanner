@@ -66,6 +66,7 @@ struct Column {
 };
 struct Routine {
   std::string title;  // « Soir d'école · Au lit 20:30 »
+  bool paused = false;  // routines en pause : aucune colonne
   std::vector<Column> columns;
 };
 // La routine du moment pour chaque enfant ; progress : « membre/routine » → contenu de l'entité.
