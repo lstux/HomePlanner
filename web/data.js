@@ -22,6 +22,8 @@ export function defaultConfig() {
   return {
     version: 1,
     holidays: false,
+    pause: false, // routines en pause (vacances, maladie…)
+    pauseUntil: "", // dernier jour de la pause (AAAA-MM-JJ) ; vide : jusqu'à ce qu'on la retire
     members: [{ id: "m1", name: "Champion" }],
     routines: [
       { id: "school-morning", name: "Matin d'école", icon: "🎒", period: "morning", days: [1, 2, 4, 5], deadline: "08:10", deadlineLabel: "Départ",

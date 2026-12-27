@@ -117,6 +117,11 @@ ul { list-style: none; padding: 0; }
 .results { display: grid; gap: 6px; margin: 0 0 8px; }
 .results:empty { display: none; }
 .results .button { width: 100%; text-align: left; font-weight: 600; }
+.pause-banner { display: flex; gap: 14px; align-items: center; background: var(--soft); border-radius: 18px; padding: 14px; margin-bottom: 10px; }
+.pause-banner img { width: 72px; height: 72px; object-fit: contain; }
+.pause-banner strong, .pause-banner small { display: block; }
+.pause-banner .button { margin-top: 8px; }
+#home.paused .routine-a > :not(#weather-chip):not(#bins-reminder):not(#pause-banner), #home.paused .routine-b { display: none; }
 .bins-reminder { display: flex; gap: 12px; align-items: center; background: #fdeec4; border: 2px solid #e0a100; border-radius: 18px; padding: 12px; margin-bottom: 10px; }
 .bins-reminder img { width: 64px; height: 64px; object-fit: contain; }
 .bins-reminder strong, .bins-reminder small { display: block; }

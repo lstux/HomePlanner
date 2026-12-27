@@ -1,6 +1,6 @@
 // Que montrer à ce moment de la journée ? Logique pure, testée avec Node.
 // Mêmes fenêtres que l'écran de la centrale (platform/central/src/life.cpp).
-import { suggestRoutine, isDone } from "./routine.js";
+import { suggestRoutine, routinesPaused, isDone } from "./routine.js";
 
 export const BEFORE_MIN = 60, AFTER_MIN = 15;
 const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -9,6 +9,7 @@ const clock = (date) => date.getHours() * 60 + date.getMinutes();
 // Enfants dont la routine est « en cours » : d'une heure avant l'échéance, ou dès la première case
 // cochée, jusqu'à 15 min après. Terminée bien avant l'heure : encore 15 min, puis retour à l'accueil.
 export function activeMembers(config, progress, now) {
+  if (routinesPaused(config, now)) return [];
   const routine = suggestRoutine(config, now), deadline = minutes(routine.deadline), at = clock(now);
   if (!routine.steps.length || at > deadline + AFTER_MIN) return [];
   const window = at >= deadline - BEFORE_MIN;
@@ -27,6 +28,7 @@ export function nextRoutine(config, now) {
   for (const day of [0, 1]) {
     for (const hour of [8, 18]) {
       const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, hour);
+      if (routinesPaused(config, date)) continue;
       const routine = suggestRoutine(config, date);
       if ((hour < 14) !== (minutes(routine.deadline) < 14 * 60)) continue;
       if (day === 0 && clock(now) > minutes(routine.deadline) + AFTER_MIN) continue;

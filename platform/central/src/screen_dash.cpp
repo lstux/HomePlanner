@@ -631,7 +631,7 @@ size_t routine(const HpDash& d) {
   const std::vector<dash::Column>& columns = d.routine.columns;
   if (columns.empty()) {
     drawImage((LCD_W - 96) / 2, Y(30), img_fox_small, HpDisc{0, 0, 0, P->bg, P->bg});
-    textMid(0, Y(140), LCD_W, "Aucune routine pour l'instant", F_SMALL, P->muted, P->bg);
+    textMid(0, Y(140), LCD_W, d.routine.paused ? "Routines en pause" : "Aucune routine pour l'instant", F_SMALL, P->muted, P->bg);
     return 0;
   }
   const size_t per = HD ? 3 : 2;  // enfants par page

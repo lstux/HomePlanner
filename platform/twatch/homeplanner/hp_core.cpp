@@ -50,6 +50,8 @@ bool parseConfig(const char* json, Config& config) {
   if (deserializeJson(doc, json) || doc["version"] != 1) return false;
   Config parsed;
   parsed.holidays = doc["holidays"] | false;
+  parsed.paused = doc["pause"] | false;
+  parsed.paused_until = text(doc["pauseUntil"]);
   for (JsonObjectConst m : doc["members"].as<JsonArrayConst>()) {
     Member member;
     member.id = text(m["id"]);
@@ -90,6 +92,10 @@ bool parseConfig(const char* json, Config& config) {
   if (!parsed.valid()) return false;
   config = parsed;
   return true;
+}
+
+bool routinesPaused(const Config& config, const std::string& date) {
+  return config.paused && (config.paused_until.empty() || date <= config.paused_until);
 }
 
 size_t suggestRoutine(const Config& config, int weekday, int minute_of_day) {

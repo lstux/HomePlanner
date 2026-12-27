@@ -5,6 +5,11 @@ export function dateKey(now) {
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
 
+// Routines en pause ce jour-là ? La pause court jusqu'à la date (incluse), ou sans fin si elle est vide.
+export function routinesPaused(config, now) {
+  return Boolean(config.pause) && (!config.pauseUntil || dateKey(now) <= config.pauseUntil);
+}
+
 // Routine proposée selon le jour et l'heure (bascule vers le soir à 14 h).
 export function suggestRoutine(config, now) {
   if (config.holidays && now.getHours() < 14) {

@@ -98,6 +98,13 @@ static void testRoutine() {
   const std::string fresh = markStep(day, "2026-12-02", "y", true, now.ms);
   assert(fresh.find("2026-12-02") != std::string::npos && fresh.find("\"w\"") == std::string::npos);
   assert(routine("", progress, now).columns.empty());
+  // Routines en pause : aucune colonne, jusqu'au jour indiqué (inclus).
+  std::string pausedFamily = family;
+  pausedFamily.replace(pausedFamily.find("\"holidays\":false"), 16, "\"pause\":true,\"pauseUntil\":\"2026-12-01\"");
+  r = routine(pausedFamily, progress, now);
+  assert(r.paused && r.columns.empty());
+  now.date = "2026-12-08";
+  assert(!routine(pausedFamily, progress, now).paused && routine(pausedFamily, progress, now).columns.size() == 1);
 }
 
 static void testNavigation() {
