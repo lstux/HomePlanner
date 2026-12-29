@@ -20,7 +20,7 @@ namespace {
 constexpr int kStride = LCD_W / 2;              // octets par ligne du tampon : deux pixels par octet
 constexpr size_t kBytes = static_cast<size_t>(kStride) * LCD_H;
 constexpr int kTemperature = 20;                // pas de capteur sur la carte : température de la pièce supposée
-constexpr int kClearEvery = 10;                 // un effacement complet (qui clignote) toutes les 10 mises à jour partielles : efface les images rémanentes
+constexpr int kClearEvery = 30;                 // un effacement complet (qui clignote) toutes les 30 mises à jour partielles : efface les images rémanentes
 constexpr size_t kPageChange = kBytes / 5;      // plus d'un cinquième de l'écran modifié : autre page, effacement complet d'abord
 EpdiyHighlevelState hl;
 uint8_t* fb = nullptr;
@@ -63,11 +63,11 @@ bool touchSeen = false;
 wl_handle_t wear = WL_INVALID_HANDLE;
 bool storageOk = false;
 
-// Gris sur 4 bits (0 noir, 15 blanc) d'une couleur RGB565. Les tons moyens sont nettement assombris (gamma 2,2) : sur l'écran
+// Gris sur 4 bits (0 noir, 15 blanc) d'une couleur RGB565. Les tons moyens sont nettement assombris (gamma 2,6) : sur l'écran
 // réel, les mascottes et les icônes en couleurs pâles sortaient délavées ; le blanc reste blanc.
 uint8_t levels[256];
 void buildLevels() {
-  for (int v = 0; v < 256; ++v) levels[v] = static_cast<uint8_t>(powf(v / 255.0f, 2.2f) * 15.0f + 0.5f);
+  for (int v = 0; v < 256; ++v) levels[v] = static_cast<uint8_t>(powf(v / 255.0f, 2.6f) * 15.0f + 0.5f);
 }
 inline uint8_t grey(uint16_t c) {
   // 5 et 6 bits étendus à 8 (31 -> 255, et non 248) : le blanc donne bien le niveau 15, le fond n'est plus gris clair.
@@ -152,9 +152,20 @@ void lcdPresent() {
   if (!epdOk || !dirty) return;
   dirty = false;
   size_t changed = kBytes;
+  int top = LCD_H, bottom = -1, left = kStride, right = -1;  // rectangle englobant ce qui a changé (colonnes en octets : deux pixels)
   if (shown) {
     changed = 0;
-    for (size_t i = 0; i < kBytes; ++i) changed += fb[i] != shown[i];
+    for (int row = 0; row < LCD_H; ++row) {
+      const size_t base = static_cast<size_t>(row) * kStride;
+      for (int col = 0; col < kStride; ++col)
+        if (fb[base + col] != shown[base + col]) {
+          ++changed;
+          if (row < top) top = row;
+          bottom = row;
+          if (col < left) left = col;
+          if (col > right) right = col;
+        }
+    }
     if (changed == 0) return;  // redessiné à l'identique : inutile de rafraîchir (et de fatiguer l'écran)
   }
   const uint32_t started = millis();
@@ -172,13 +183,27 @@ void lcdPresent() {
       heap_caps_free(keep);
     }
   }
-  const EpdDrawError error = epd_hl_update_screen(&hl, MODE_GC16, kTemperature);
+  EpdDrawError error;
+  const int margin = 6;  // pixels autour de ce qui a changé
+  const int x0 = (left * 2 - margin) < 0 ? 0 : (left * 2 - margin) & ~1, y0 = top - margin < 0 ? 0 : top - margin;
+  const int x1 = (right * 2 + 2 + margin) > LCD_W ? LCD_W : (right * 2 + 2 + margin + 1) & ~1, y1 = bottom + 1 + margin > LCD_H ? LCD_H : bottom + 1 + margin;
+  const bool local = shown && changed <= kPageChange && static_cast<long>(x1 - x0) * (y1 - y0) < static_cast<long>(LCD_W) * LCD_H * 2 / 5;
+  if (local && sinceClear > 0) {
+    // Petite zone qui change (l'heure, une case cochée) : elle est blanchie puis redessinée seule. Sans cela, les images des minutes
+    // précédentes s'empilent en traces grises ; seule cette zone clignote, pas tout l'écran.
+    const EpdRect area = {x0, y0, x1 - x0, y1 - y0};
+    epd_clear_area(area);
+    for (int row = y0; row < y1; ++row) memset(hl.back_fb + static_cast<size_t>(row) * kStride + x0 / 2, 0xFF, (x1 - x0) / 2);
+    error = epd_hl_update_area(&hl, MODE_GC16, kTemperature, area);
+  } else {
+    error = epd_hl_update_screen(&hl, MODE_GC16, kTemperature);
+  }
   if (shown) memcpy(shown, fb, kBytes);
   readBattery();
   epd_poweroff();
   rendererStop();
   if (updates % 10 == 1) logMemory("after update");
-  Serial.printf("[EPD] update %d : %s, %u ms\n", updates, error == EPD_DRAW_SUCCESS ? "ok" : "ERROR", static_cast<unsigned>(millis() - started));
+  Serial.printf("[EPD] update %d : %s, %u ms%s\n", updates, error == EPD_DRAW_SUCCESS ? "ok" : "ERROR", static_cast<unsigned>(millis() - started), local && sinceClear > 0 ? " (zone)" : "");
 }
 
 // Rotation de 180° : le prochain dessin sort à l'envers ; le tronc commun redessine tout après cet appel.
