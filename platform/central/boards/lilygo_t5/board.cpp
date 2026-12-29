@@ -19,6 +19,8 @@ extern "C" {
 namespace {
 constexpr int kStride = LCD_W / 2;              // octets par ligne du tampon : deux pixels par octet
 constexpr size_t kBytes = static_cast<size_t>(kStride) * LCD_H;
+constexpr size_t kDriverBlock = 72 * 1024;     // bloc contigu minimal pour allumer le pilote (table de 64 Ko)
+constexpr size_t kDriverFree = 128 * 1024;      // mémoire interne libre minimale pour allumer le pilote
 constexpr int kTemperature = 20;                // pas de capteur sur la carte : température de la pièce supposée
 constexpr int kClearEvery = 30;                 // un effacement complet (qui clignote) toutes les 30 mises à jour partielles : efface les images rémanentes
 constexpr size_t kPageChange = kBytes / 5;      // plus d'un cinquième de l'écran modifié : autre page, effacement complet d'abord
@@ -150,6 +152,14 @@ bool boardInit() {
 // Montre ce qui a été dessiné depuis la dernière fois ; rien à faire si rien n'a changé.
 void lcdPresent() {
   if (!epdOk || !dirty) return;
+  // Le pilote a besoin d'un bloc de 64 Ko de mémoire interne (table) et d'une centaine de Ko en tout. Pendant un téléchargement HTTPS
+  // (mise à jour, météo) ils ne sont pas libres : allumer le pilote ferait alors un abort(). On saute ce rafraîchissement ; l'image
+  // est montrée au prochain changement.
+  if (!rendererOn && (heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < kDriverBlock ||
+                      heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < kDriverFree)) {
+    Serial.println("[EPD] not enough internal memory for a refresh now, skipped");
+    return;
+  }
   dirty = false;
   size_t changed = kBytes;
   int top = LCD_H, bottom = -1, left = kStride, right = -1;  // rectangle englobant ce qui a changé (colonnes en octets : deux pixels)
