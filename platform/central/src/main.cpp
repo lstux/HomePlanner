@@ -250,6 +250,9 @@ void drawScreen(){
     hpScreenMessage("Je rejoins la maison","Accepte sur la centrale (bouton)");
     return;
   }
+#ifdef HP_EPAPER
+  if(next==shown){lcdPresent();return;}  // réessaie un rafraîchissement reporté faute de mémoire
+#endif
   if(next==shown)return;
   const bool wasOff=shown.startsWith("0")||!shown.length();
   shown=next;
